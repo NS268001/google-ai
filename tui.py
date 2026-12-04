@@ -72,14 +72,14 @@ class Approval(ModalScreen[bool]):
     """Clickable approval without long typed phrases."""
 
     CSS = """
-    Approval { align: center middle; background: #070d19 75%; }
+    Approval { align: center middle; background: #0a0e1a 80%; }
     #approval_card {
         width: 66; max-width: 92%; height: auto; max-height: 95%;
-        padding: 1 3; background: #15243a; border: round #3d6383;
+        padding: 1 3; background: #1e293b; border: round #334155;
     }
-    #approval_title { text-style: bold; color: #ebf5ff; margin-bottom: 1; }
+    #approval_title { text-style: bold; color: #f1f5f9; margin-bottom: 1; }
     #approval_scroll { height: auto; max-height: 50vh; min-height: 0; overflow-y: auto; }
-    #approval_message { color: #c9d8e8; margin-bottom: 1; }
+    #approval_message { color: #cbd5e1; margin-bottom: 1; }
     #approval_actions { height: 3; min-height: 3; align-horizontal: right; }
     #approval_actions Button { margin-left: 1; }
     """
@@ -362,104 +362,106 @@ class GoogleAITUI(App[None]):
         ("q", "quit_safely", "Quit"),
     ]
     CSS = """
-    Screen { background: #081424; color: #e8f2fc; }
-    Header, Footer { background: #11243e; color: #d7e8fa; }
+    Screen { background: #0a0e1a; color: #e6edf7; }
+    Header, Footer { background: #111827; color: #d1dbe8; border-bottom: solid #1f2937; }
     DashboardHeader HeaderClockSpace { display: none; }
     #local_clock {
-        dock: right; width: 31; max-width: 100%; height: 100%; padding: 0 1;
-        background: #1c3450; content-align: center middle; text-wrap: nowrap;
+        dock: right; width: 32; max-width: 100%; height: 100%; padding: 0 1;
+        background: #1e293b; content-align: center middle; text-wrap: nowrap;
+        color: #94a3b8;
     }
     Screen.tiny DashboardHeader HeaderIcon { width: 3; }
-    #screen { height: 1fr; min-height: 0; padding: 0 1; }
+    #screen { height: 1fr; min-height: 0; padding: 1; }
     #brand {
-        height: 3; background: #122741; border: round #28628d;
-        color: #f0f8ff; padding: 0 2; align: left middle;
+        height: 3; background: #1e293b; border: round #334155;
+        color: #f1f5f9; padding: 0 2; align: left middle;
     }
-    #support_label { width: auto; height: 1; color: #c8dff1; }
+    #support_label { width: auto; height: 1; color: #94a3b8; }
     #brand Link {
-        width: auto; height: 1; color: #75d8ff;
+        width: auto; height: 1; color: #38bdf8;
         text-style: underline bold;
     }
-    #brand Link:hover { color: #e6f8ff; }
+    #brand Link:hover { color: #7dd3fc; }
     #play_subscriptions { dock: right; margin-left: 1; }
-    #credit { height: 1; color: #87b8d4; }
-    #credit Static { width: auto; height: 1; color: #87b8d4; }
-    #credit Link { width: auto; height: 1; color: #75d8ff; text-style: underline; }
-    #credit Link:hover { color: #e6f8ff; }
+    #credit { height: 1; color: #64748b; margin-bottom: 1; }
+    #credit Static { width: auto; height: 1; color: #64748b; }
+    #credit Link { width: auto; height: 1; color: #38bdf8; text-style: underline; }
+    #credit Link:hover { color: #7dd3fc; }
     #details { height: 3; margin-bottom: 1; }
     #device, #account {
-        width: 1fr; height: 3; background: #12263d;
-        border: round #295a7e; padding: 0 1;
+        width: 1fr; height: 3; background: #1e293b;
+        border: round #334155; padding: 0 1; color: #cbd5e1;
     }
     #account { margin-left: 1; }
     #content { height: 1fr; min-height: 0; }
     #controls {
-        width: 26; min-width: 26; min-height: 0;
-        border: round #2b5577; background: #101f35;
-        padding: 0 1; overflow-y: auto; scrollbar-size: 1 1;
+        width: 28; min-width: 28; min-height: 0;
+        border: round #334155; background: #111827;
+        padding: 1; overflow-y: auto; scrollbar-size: 1 1;
     }
     #results { width: 1fr; min-width: 26; min-height: 0; margin-left: 1; overflow-y: auto; scrollbar-size: 1 1; }
-    .section { color: #6cdbf8; text-style: bold; margin: 0 0 1 0; }
+    .section { color: #38bdf8; text-style: bold; margin: 0 0 1 0; }
     #workflow { height: auto; margin-bottom: 1; }
-    .workflow-step { color: #b4cbe0; height: 1; }
-    .extra-offer-step { color: #9fc9e8; }
+    .workflow-step { color: #cbd5e1; height: 1; }
+    .workflow-step.-current { color: #4ade80; text-style: bold; }
+    .extra-offer-step { color: #a5b4fc; }
     #nav_help, #diagnose, #debug, #reload, #exit {
-        width: 100%; height: 3; margin: 0;
+        width: 100%; height: 3; margin: 0 0 1 0;
     }
     #nav_home, #nav_quick, #advanced, #sequence, #run_all { display: none; }
     #choose_account { width: 18; min-width: 18; height: 3; margin: 0 0 0 1; }
-    #quickstart { display: block; width: 100%; height: 3; margin: 0; }
+    #quickstart { display: block; width: 100%; height: 3; margin: 0 0 1 0; }
     #quickstart.checking:disabled, #run.checking:disabled {
-        background: #123b31; color: #e5fff2; text-style: bold;
+        background: #14532d; color: #dcfce7; text-style: bold;
         text-opacity: 1; opacity: 1;
     }
-    #advanced_toggle { width: 100%; height: 3; margin: 0; }
+    #advanced_toggle { width: 100%; height: 3; margin: 0 0 1 0; }
     #refresh_offers { display: none; width: 100%; height: 3; }
-    #workflow_actions { display: none; height: auto; margin-top: 1; border-top: solid #285d83; padding-top: 1; }
+    #workflow_actions { display: none; height: auto; margin-top: 1; border-top: solid #334155; padding-top: 1; }
     #status_panel { min-height: 8; overflow-y: auto; scrollbar-size: 1 1; }
 
     #welcome_panel {
         height: auto; max-height: 60%; min-height: 8; overflow-y: auto; scrollbar-size: 1 1;
-        border: round #2b97bc; background: #112b49; padding: 0 2; margin-bottom: 1;
+        border: round #334155; background: #1e293b; padding: 1 2; margin-bottom: 1;
     }
-    #welcome { color: #91e3ff; text-style: bold; height: 1; }
-    #quick_hint { color: #afcce3; height: auto; margin: 0; }
-    #read_only { color: #81c6df; height: auto; margin-top: 1; }
+    #welcome { color: #38bdf8; text-style: bold; height: 1; }
+    #quick_hint { color: #94a3b8; height: auto; margin: 0; }
+    #read_only { color: #64748b; height: auto; margin-top: 1; }
     #workflow_actions { height: auto; }
     #form_row { height: auto; }
     #mode_field { display: none; }
     .field { width: 1fr; min-width: 12; height: auto; }
     #step_field { margin-left: 1; }
     #mode_label, #advanced_label {
-        color: #8edff1; text-style: bold; height: 1; margin: 0 0 1 0;
+        color: #38bdf8; text-style: bold; height: 1; margin: 0 0 1 0;
     }
     #mode, #step { width: 100%; margin: 0; }
     #run_row { layout: vertical; width: 1fr; height: auto; margin: 1 0 0 1; }
     #run { width: 100%; min-width: 0; height: 3; margin: 0; content-align: center middle; }
     #mode_hint {
-        width: 1fr; height: auto; color: #a5c8df;
+        width: 1fr; height: auto; color: #94a3b8;
         padding: 1 0 0 0;
     }
     #next, #stop { display: none; width: 100%; height: 3; margin-top: 1; }
     #status_panel {
-        height: 1fr; min-height: 8; border: round #285a80;
-        background: #101f35; padding: 0 1;
+        height: 1fr; min-height: 8; border: round #334155;
+        background: #111827; padding: 1;
     }
-    #state { color: #f2f9ff; text-style: bold; margin: 1 0 0 0; }
-    #message { color: #c5ddee; }
-    #step_result { color: #8cdfbb; height: auto; }
-    #offers_title { display: none; color: #8edff1; text-style: bold; margin-top: 1; }
+    #state { color: #f1f5f9; text-style: bold; margin: 1 0 0 0; }
+    #message { color: #cbd5e1; }
+    #step_result { color: #4ade80; height: auto; }
+    #offers_title { display: none; color: #38bdf8; text-style: bold; margin-top: 1; }
     #offer_view {
         display: none; height: 8; min-height: 4; margin-top: 1;
-        border: round #285a80; background: #081a2d;
+        border: round #334155; background: #0f172a;
     }
-    #elapsed, #activity { color: #95c4dd; }
+    #elapsed, #activity { color: #94a3b8; }
     #debug_log {
         display: none; height: 7;
-        border: round #294b67; background: #071528;
+        border: round #334155; background: #0f172a;
     }
     #manual { display: none; width: 100%; height: 3; }
-    #hint { color: #83b1cf; height: auto; margin-top: 1; }
+    #hint { color: #64748b; height: auto; margin-top: 1; }
     Screen.compact #brand { height: 1; border: none; padding: 0 1; }
     Screen.compact #credit, Screen.compact #hint { display: none; }
     Screen.compact #details { height: 1; }
@@ -484,7 +486,7 @@ class GoogleAITUI(App[None]):
     Screen.narrow #run_row { layout: vertical; }
     Screen.narrow #run { width: 1fr; margin-left: 1; }
     Screen.narrow #mode_hint { padding: 1 0 0 0; }
-    Screen.narrow #controls { width: 21; min-width: 21; }
+    Screen.narrow #controls { width: 22; min-width: 22; }
     Screen.tiny #content { layout: vertical; }
     Screen.tiny #controls {
         width: 100%; min-width: 0; height: auto;
@@ -566,7 +568,7 @@ class GoogleAITUI(App[None]):
                 yield Button("Choose account", id="choose_account")
             with Horizontal(id="content"):
                 with Vertical(id="controls"):
-                    yield Static("PLAN A", classes="section")
+                    yield Static("DIRECT ULTRA", classes="section")
                     with Vertical(id="workflow"):
                         for stage in STAGES:
                             yield Static(f"○  {stage.number}. {stage.label}",
@@ -581,10 +583,10 @@ class GoogleAITUI(App[None]):
                     with Vertical(id="welcome_panel"):
                         yield Static(
                             "GET STARTED · OFFER CHECK" if self.linux_mode
-                            else "GET STARTED · READ-ONLY CHECK", id="welcome")
+                            else "GET STARTED · OFFER CHECK", id="welcome")
                         yield Static(
                             "Check Android offers without opening checkout." if self.linux_mode
-                            else "Check MuMu connection and Google AI offers without opening checkout.",
+                            else "Verify device connection and review available offers before any paid step.",
                             id="quick_hint")
                         yield Button("Check Device & Offers", id="quickstart", variant="success")
                         yield Button("Stop after current step", id="stop", disabled=True)
@@ -613,13 +615,13 @@ class GoogleAITUI(App[None]):
                             yield Button("Run all", id="run_all")
                             yield Static("Steps 2–4 can open checkout and require confirmation.", id="read_only")
                     with Vertical(id="status_panel"):
-                        yield Static("LIVE STATUS", classes="section")
+                        yield Static("STATUS", classes="section")
                         yield Static("Waiting for your action.", id="activity")
                         yield Static("History appears after selecting or verifying an account.", id="history", markup=False)
                         yield Static("Ready — no check started", id="state")
                         yield Static("Check the device and offers to begin.", id="message")
                         yield Static("", id="step_result")
-                        yield Static("SUPPORTED OFFERS · FIRST PHASE ONLY", id="offers_title")
+                        yield Static("AVAILABLE OFFERS", id="offers_title")
                         yield RichLog(id="offer_view", wrap=True, highlight=False, markup=False)
                         yield Static("Elapsed: --", id="elapsed")
                         yield Button("Completed action on Android", id="manual", disabled=True)
