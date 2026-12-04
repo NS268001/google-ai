@@ -34,11 +34,11 @@ def needs_setup() -> bool:
 
 
 STAGES = (
-    Stage(0, "Environment check", ""),
-    Stage(1, "Available offers", ""),
-    Stage(2, "1 · Initial — 30GB + Gmail", "initial"),
-    Stage(3, "2 · Add Ultra — keep 30GB", "add-ultra"),
-    Stage(4, "3 · Strip base — Ultra only", "strip-base"),
+    Stage(0, "0. Environment", ""),
+    Stage(1, "1. Available offers", ""),
+    Stage(2, "2. Initial (30GB+Gmail)", "initial"),
+    Stage(3, "3. Add Ultra", "add-ultra"),
+    Stage(4, "4. Strip base", "strip-base"),
 )
 
 

@@ -395,7 +395,7 @@ class GoogleAITUI(App[None]):
     #account { margin-left: 1; }
     #content { height: 1fr; min-height: 0; }
     #controls {
-        width: 28; min-width: 28; min-height: 0;
+        width: 34; min-width: 34; min-height: 0;
         border: round #334155; background: #111827;
         padding: 1; overflow-y: auto; scrollbar-size: 1 1;
     }
@@ -486,7 +486,7 @@ class GoogleAITUI(App[None]):
     Screen.narrow #run_row { layout: vertical; }
     Screen.narrow #run { width: 1fr; margin-left: 1; }
     Screen.narrow #mode_hint { padding: 1 0 0 0; }
-    Screen.narrow #controls { width: 22; min-width: 22; }
+    Screen.narrow #controls { width: 26; min-width: 26; }
     Screen.tiny #content { layout: vertical; }
     Screen.tiny #controls {
         width: 100%; min-width: 0; height: auto;
@@ -571,11 +571,11 @@ class GoogleAITUI(App[None]):
                     yield Static("DIRECT ULTRA", classes="section")
                     with Vertical(id="workflow"):
                         for stage in STAGES:
-                            yield Static(f"○  {stage.number}. {stage.label}",
+                            yield Static(f"○  {stage.label}",
                                          id=f"stage_{stage.number}", classes="workflow-step")
                     yield Button("Help & Guide", id="nav_help")
-                    yield Button("Diagnose Android connection", id="diagnose")
-                    yield Button("Show technical details", id="debug")
+                    yield Button("Diagnose connection", id="diagnose")
+                    yield Button("Technical details", id="debug")
                     yield Button("Reload toolkit", id="reload")
                     yield Button("Exit toolkit", id="exit")
                 with Vertical(id="results"):
