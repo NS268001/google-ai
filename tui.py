@@ -371,7 +371,7 @@ class GoogleAITUI(App[None]):
         color: #94a3b8;
     }
     Screen.tiny DashboardHeader HeaderIcon { width: 3; }
-    #screen { height: 1fr; min-height: 0; padding: 1; }
+    #screen { height: 1fr; min-height: 0; padding: 0 1; }
     #brand {
         height: 3; background: #1e293b; border: round #38bdf8;
         color: #f1f5f9; padding: 0 2; align: left middle;
@@ -383,7 +383,7 @@ class GoogleAITUI(App[None]):
     }
     #brand Link:hover { color: #7dd3fc; }
     #play_subscriptions { dock: right; margin-left: 1; }
-    #credit { height: 1; color: #64748b; margin-bottom: 1; }
+    #credit { height: 1; color: #64748b; }
     #credit Static { width: auto; height: 1; color: #64748b; }
     #credit Link { width: auto; height: 1; color: #38bdf8; text-style: underline; }
     #credit Link:hover { color: #7dd3fc; }
@@ -395,7 +395,7 @@ class GoogleAITUI(App[None]):
     #account { margin-left: 1; }
     #content { height: 1fr; min-height: 0; }
     #controls {
-        width: 36; min-width: 36; min-height: 0;
+        width: 26; min-width: 26; min-height: 0;
         border: round #334155; background: #0f172a;
         padding: 1; overflow-y: auto; scrollbar-size: 1 1;
     }
@@ -412,7 +412,7 @@ class GoogleAITUI(App[None]):
     #nav_home, #nav_quick, #advanced, #sequence, #run_all { display: none; }
     #choose_account { width: 18; min-width: 18; height: 3; margin: 0 0 0 1; }
     #start_actions { height: auto; }
-    #quickstart { display: block; width: 100%; height: 3; margin: 0 0 1 0;
+    #quickstart { display: block; width: 100%; height: 3; margin: 0;
                   background: #22c55e; color: #052e16; text-style: bold; }
     #quickstart:hover { background: #4ade80; }
     #start_actions.windows Button { width: 1fr; min-width: 0; height: 3; margin: 0; }
@@ -422,15 +422,15 @@ class GoogleAITUI(App[None]):
         background: #14532d; color: #dcfce7; text-style: bold;
         text-opacity: 1; opacity: 1;
     }
-    #advanced_toggle { width: 100%; height: 3; margin: 0 0 1 0;
+    #advanced_toggle { width: 100%; height: 3; margin: 0;
                        background: #1e293b; color: #e2e8f0; border: round #334155; }
     #refresh_offers { display: none; width: 100%; height: 3; }
     #workflow_actions { display: none; height: auto; margin-top: 1; border-top: solid #334155; padding-top: 1; }
     #status_panel { min-height: 8; overflow-y: auto; scrollbar-size: 1 1; }
 
     #welcome_panel {
-        height: auto; max-height: 60%; min-height: 8; overflow-y: auto; scrollbar-size: 1 1;
-        border: round #38bdf8; background: #1e293b; padding: 1 2; margin-bottom: 1;
+        height: auto; max-height: 60%; min-height: 6; overflow-y: auto; scrollbar-size: 1 1;
+        border: round #38bdf8; background: #1e293b; padding: 0 1; margin-bottom: 1;
     }
     #welcome { color: #38bdf8; text-style: bold; height: 1; }
     #quick_hint { color: #94a3b8; height: auto; margin: 0; }
@@ -454,7 +454,7 @@ class GoogleAITUI(App[None]):
     #next, #stop { display: none; width: 100%; height: 3; margin-top: 1; }
     #status_panel {
         height: 1fr; min-height: 8; border: round #334155;
-        background: #0f172a; padding: 1;
+        background: #0f172a; padding: 0 1;
     }
     #state { color: #f1f5f9; text-style: bold; margin: 1 0 0 0; }
     #message { color: #cbd5e1; }
@@ -496,7 +496,7 @@ class GoogleAITUI(App[None]):
     Screen.narrow #run { width: 1fr; margin-left: 1; }
     Screen.narrow #mode_hint { padding: 1 0 0 0; }
     Screen.narrow #start_actions { layout: vertical; }
-    Screen.narrow #controls { width: 28; min-width: 28; }
+    Screen.narrow #controls { width: 21; min-width: 21; }
     Screen.tiny #content { layout: vertical; }
     Screen.tiny #controls {
         width: 100%; min-width: 0; height: auto;
