@@ -411,9 +411,13 @@ class GoogleAITUI(App[None]):
     }
     #nav_home, #nav_quick, #advanced, #sequence, #run_all { display: none; }
     #choose_account { width: 18; min-width: 18; height: 3; margin: 0 0 0 1; }
+    #start_actions { height: auto; }
     #quickstart { display: block; width: 100%; height: 3; margin: 0 0 1 0;
                   background: #22c55e; color: #052e16; text-style: bold; }
     #quickstart:hover { background: #4ade80; }
+    #start_actions.windows Button { width: 1fr; min-width: 0; height: 3; margin: 0; }
+    #review_step2 { display: none; }
+    #start_actions.windows #review_step2 { display: block; }
     #quickstart.checking:disabled, #run.checking:disabled {
         background: #14532d; color: #dcfce7; text-style: bold;
         text-opacity: 1; opacity: 1;
@@ -491,13 +495,16 @@ class GoogleAITUI(App[None]):
     Screen.narrow #run_row { layout: vertical; }
     Screen.narrow #run { width: 1fr; margin-left: 1; }
     Screen.narrow #mode_hint { padding: 1 0 0 0; }
+    Screen.narrow #start_actions { layout: vertical; }
     Screen.narrow #controls { width: 28; min-width: 28; }
     Screen.tiny #content { layout: vertical; }
     Screen.tiny #controls {
         width: 100%; min-width: 0; height: auto;
         max-height: 11; overflow-y: auto; margin-bottom: 1;
     }
+    Screen.compact.tiny #controls { dock: bottom; max-height: 4; margin-bottom: 0; }
     Screen.tiny #workflow { display: none; }
+    Screen.tiny #start_actions { layout: horizontal; }
     Screen.tiny #results { width: 100%; min-width: 0; margin-left: 0; }
     """
 
@@ -587,13 +594,18 @@ class GoogleAITUI(App[None]):
                     yield TechnicalLog(id="debug_log", wrap=True, highlight=False, markup=False)
                     with Vertical(id="welcome_panel"):
                         yield Static(
-                            "GET STARTED · OFFER CHECK" if self.linux_mode
+                            "DIRECT ULTRA · GET STARTED" if self.windows_mode
                             else "GET STARTED · OFFER CHECK", id="welcome")
                         yield Static(
-                            "Check Android offers without opening checkout." if self.linux_mode
+                            "Review the 30 GB plan and Gmail add-on. The device, "
+                            "Play account and offer are checked before checkout." if self.windows_mode
+                            else "Check Android offers without opening checkout." if self.linux_mode
                             else "Verify device connection and review available offers before any paid step.",
                             id="quick_hint")
-                        yield Button("Check Device & Offers", id="quickstart", variant="success")
+                        with Horizontal(id="start_actions", classes="windows" if self.windows_mode else ""):
+                            yield Button("Run Step 2", id="review_step2", variant="primary")
+                            yield Button("Check Device & Offers", id="quickstart",
+                                         variant="default" if self.windows_mode else "success")
                         yield Button("Stop after current step", id="stop", disabled=True)
                         yield Button("Verified in Google Play → Next", id="next", disabled=True)
                         yield Button("Choose another step  +", id="advanced_toggle")
@@ -624,7 +636,9 @@ class GoogleAITUI(App[None]):
                         yield Static("Waiting for your action.", id="activity")
                         yield Static("History appears after selecting or verifying an account.", id="history", markup=False)
                         yield Static("Ready — no check started", id="state")
-                        yield Static("Check the device and offers to begin.", id="message")
+                        yield Static(
+                            "Select Run Step 2 to start Plan A." if self.windows_mode
+                            else "Check the device and offers to begin.", id="message")
                         yield Static("", id="step_result")
                         yield Static("AVAILABLE OFFERS", id="offers_title")
                         yield RichLog(id="offer_view", wrap=True, highlight=False, markup=False)
@@ -659,7 +673,9 @@ class GoogleAITUI(App[None]):
 
     @on(Button.Pressed, "#nav_help")
     def help_pressed(self) -> None:
-        self._set_message("Start with a read-only offer check. Steps 2-4 can request "
+        start = ("Select Run Step 2 to start Plan A." if self.windows_mode
+                 else "Start with a read-only offer check.")
+        self._set_message(f"{start} Steps 2-4 can request "
                           "real payments; verify the account, terms and renewal date.")
 
     @on(Button.Pressed, "#choose_account")
@@ -667,6 +683,7 @@ class GoogleAITUI(App[None]):
         if self.busy or self._diagnosing or self._accounts_loading:
             return
         self._accounts_loading = True
+        self.query_one("#review_step2", Button).disabled = True
         self.query_one("#choose_account", Button).disabled = True
         self._set_status("Reading Android accounts...")
         self._set_message("Looking for accounts on the connected device. "
@@ -759,6 +776,7 @@ class GoogleAITUI(App[None]):
     def _account_candidates_loaded(self, accounts: list[str] | None, serial: str = "") -> None:
         self._accounts_loading = False
         self.query_one("#choose_account", Button).disabled = self.busy or self._diagnosing
+        self.query_one("#review_step2", Button).disabled = self.busy or self._diagnosing
         if self.busy or self._diagnosing:
             return
         lookup_failed = accounts is None
@@ -894,6 +912,7 @@ class GoogleAITUI(App[None]):
         self.query_one("#quickstart", Button).label = "Check Device & Offers"
         self._diagnosing = True
         self.query_one("#diagnose", Button).disabled = True
+        self.query_one("#review_step2", Button).disabled = True
         self.query_one("#quickstart", Button).disabled = True
         self.query_one("#quickstart", Button).display = True
         self.query_one("#next", Button).display = False
@@ -1112,6 +1131,10 @@ class GoogleAITUI(App[None]):
         self._update_run_mode()
 
     def _update_run_mode(self) -> None:
+        if len(self.query("#review_step2")):
+            self.query_one("#review_step2", Button).disabled = (
+                self.busy or self._diagnosing or self._accounts_loading
+            )
         if self.busy or self._diagnosing:
             for control in ("#step", "#mode", "#run", "#sequence"):
                 if len(self.query(control)):
@@ -1203,7 +1226,9 @@ class GoogleAITUI(App[None]):
     def _read_checkout_profile(self, step: int, sequence: bool, previous_verified: bool) -> None:
         try:
             data = json.loads(self._account_runtime_value("active-play-profile"))
-        except (OSError, RuntimeError, ValueError, subprocess.TimeoutExpired):
+        except subprocess.TimeoutExpired:
+            data = {"status": "lookup_timeout"}
+        except (OSError, RuntimeError, ValueError):
             data = None
         self.call_from_thread(self._checkout_profile_ready, step, sequence, previous_verified, data)
 
@@ -1239,9 +1264,24 @@ class GoogleAITUI(App[None]):
             "device_missing": ("Android is not connected", "Start MuMu and connect the intended device over ADB."),
             "device_ambiguous": ("Multiple Android devices are connected", "Leave the intended device connected and retry."),
             "adb_missing": ("ADB is unavailable", "Run Diagnose Android connection and check the ADB installation."),
+            "adb_error": ("Could not query ADB", "Run Diagnose Android connection, then retry the selected step."),
+            "adb_shell_unresponsive": (
+                "Android is not responding over ADB",
+                "ADB lists the device, but Android is not responding to shell commands. "
+                "Restart the Android instance, wait for the home screen to load, then retry the selected step.",
+            ),
+            "ui_capture_failed": (
+                "Could not read the Android screen",
+                "Unlock Android, open Google Play and dismiss any system dialogs. Retry the selected step "
+                "once Google Play is visible. If the error persists, restart the Android instance.",
+            ),
+            "lookup_timeout": (
+                "Google Play account lookup timed out",
+                "Open Google Play and wait for the home screen to load. Then retry the selected step.",
+            ),
         }.get(status if isinstance(status, str) else "", (
             "Could not identify the active Play account",
-            "Open the intended profile in Google Play on Android and retry this step.",
+            "On Android, select the intended account in Google Play, close the profile menu, then retry this step.",
         ))
         self._set_status(title)
         self._set_message(guidance)
@@ -1342,6 +1382,11 @@ class GoogleAITUI(App[None]):
     @on(Button.Pressed, "#quickstart")
     def quickstart_pressed(self) -> None:
         self._confirm_stage(1, False)
+
+    @on(Button.Pressed, "#review_step2")
+    def review_step_two_pressed(self) -> None:
+        if self.windows_mode:
+            self._confirm_stage(2, False)
 
     @on(Button.Pressed, "#refresh_offers")
     def refresh_offers_pressed(self) -> None:
@@ -1571,6 +1616,7 @@ class GoogleAITUI(App[None]):
             self._offer_ready_account = None
         self.query_one("#quickstart", Button).label = "Check Device & Offers"
         self.busy = True
+        self.query_one("#review_step2", Button).disabled = True
         self.query_one("#reload", Button).disabled = True
         self.query_one("#refresh_offers", Button).disabled = True
         self.sequence = sequence
@@ -2028,6 +2074,9 @@ class GoogleAITUI(App[None]):
             return
         if step == 1 and outcome.code == "listed":
             self.push_screen(SetupNotice(outcome.title if catalog_only else "Review the offer check", instruction))
+            return
+        if outcome.code in ("plan_a_initial_required", "plan_a_add_ultra_required"):
+            self.push_screen(SetupNotice(outcome.title, instruction))
             return
         if step <= 1 and outcome.code not in ("listed", "environment_ok", "cancelled"):
             # Step 0/1 errors are always actionable for non-technical users,

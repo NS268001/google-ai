@@ -1433,6 +1433,86 @@ class TextualSmokeTests(unittest.IsolatedAsyncioTestCase):
                     self.assertTrue(app._cancel_requested)
                     stop.assert_called_once()
 
+    async def test_windows_home_opens_step_two_review_without_offer_browsing(self):
+        from textual.widgets import Button, Static
+        from tui import Approval, GoogleAITUI
+
+        for size in ((90, 20), (110, 35)):
+            with self.subTest(size=size), tempfile.TemporaryDirectory() as directory:
+                app = GoogleAITUI(repo=Path(directory))
+                app.windows_mode = True
+                with patch.object(app, "_poll_connection"), \
+                        patch.object(app, "_read_checkout_profile") as lookup, \
+                        patch.object(app, "_start") as start:
+                    async with app.run_test(size=size) as pilot:
+                        await pilot.pause()
+                        review = app.query_one("#review_step2", Button)
+                        self.assertTrue(review.display)
+                        self.assertFalse(review.disabled)
+                        self.assertTrue(app.query_one("#quickstart", Button).display)
+                        self.assertFalse(app._offer_check_ready)
+                        self.assertFalse(app.advanced_visible)
+                        start.assert_not_called()
+                        lookup.assert_not_called()
+                        self.assertTrue(await pilot.click("#review_step2"))
+                        lookup.assert_called_once_with(2, False, False)
+                        self.assertTrue(review.disabled)
+                        start.assert_not_called()
+                        app._checkout_profile_ready(2, False, False, {
+                            "status": "ready", "account": "test@example.invalid", "serial": "emulator-5554",
+                        })
+                        await pilot.pause()
+                        self.assertIsInstance(app.screen, Approval)
+                        message = app.screen.query_one("#approval_message", Static).render().plain
+                        self.assertIn("charge your payment method", message)
+                        start.assert_not_called()
+                        if size[0] == 90:
+                            await pilot.click("#cancel")
+                            start.assert_not_called()
+                        else:
+                            await pilot.click("#approve")
+                            start.assert_called_once_with(2, False, active_profile=(
+                                "test@example.invalid", "emulator-5554",
+                            ))
+                        self.assertNotIsInstance(app.screen, Approval)
+
+    async def test_step_two_reports_unresponsive_android_instead_of_account_failure(self):
+        from textual.widgets import Button
+        from tui import GoogleAITUI, SetupNotice
+
+        with tempfile.TemporaryDirectory() as directory:
+            app = GoogleAITUI(repo=Path(directory))
+            app.windows_mode = True
+            with patch.object(app, "_poll_connection"), \
+                    patch.object(app, "_read_checkout_profile"), \
+                    patch.object(app, "_start") as start:
+                async with app.run_test(size=(90, 20)) as pilot:
+                    await pilot.pause()
+                    self.assertTrue(await pilot.click("#review_step2"))
+                    app._checkout_profile_ready(2, False, False, {"status": "adb_shell_unresponsive"})
+                    await pilot.pause()
+                    self.assertIsInstance(app.screen, SetupNotice)
+                    self.assertIn("Restart the Android instance", app.screen.instruction)
+                    start.assert_not_called()
+                    await pilot.click("#notice_close")
+                    self.assertFalse(app.query_one("#review_step2", Button).disabled)
+
+    async def test_step_three_explains_missing_step_two_result_in_a_dialog(self):
+        from tui import GoogleAITUI, SetupNotice
+
+        with tempfile.TemporaryDirectory() as directory:
+            app = GoogleAITUI(repo=Path(directory))
+            with patch.object(app, "_poll_connection"):
+                async with app.run_test(size=(90, 20)) as pilot:
+                    next_button = app.query_one("#next")
+                    result = cli_issue_outcome(["EPLUS_ISSUE:plan_a_initial_required"], 3)
+                    app._finished(3, result, None)
+                    await pilot.pause()
+                    self.assertIsInstance(app.screen, SetupNotice)
+                    self.assertEqual(app.screen.notice_title, "Step 3 requires a verified Step 2")
+                    self.assertIn("If a purchase is active or pending, stop here", app.screen.instruction)
+                    self.assertFalse(next_button.display)
+
     async def test_quick_check_starts_readonly_step_without_approval(self):
         from textual.widgets import Button
         from tui import GoogleAITUI
