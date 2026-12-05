@@ -1,6 +1,6 @@
 # Universal Android Connection — experimental diagnostics
 
-This branch adds a standalone, vendor-neutral ADB connection and root diagnostic. It does not change the existing dashboard, checkout, payment safeguards, or offer logic.
+This branch adds a standalone, vendor-neutral ADB connection and root diagnostic. It adds an experimental Android Connection panel under Settings without changing checkout, payment safeguards, or offer logic.
 
 Run from the repository root on Windows, macOS or Linux with Python 3.10+ and Android SDK Platform-Tools available.
 
@@ -27,4 +27,6 @@ Offline tests:
 python -m unittest discover -s tests -p 'test_universal_android_connection.py' -v
 ```
 
-Real emulator tests and dashboard integration remain pending.
+In the dashboard, open Settings → Android Connection. Refresh devices, choose an online serial (or explicitly connect your own ADB endpoint), then click Verify root. The optional su checkbox requests a UID check through an existing root manager. This panel is diagnostic only and does not bind the selection to later toolkit operations.
+
+Real emulator tests and integration of the root gate into existing runtime stages remain pending.

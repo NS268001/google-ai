@@ -36,6 +36,7 @@ from device_diagnostics import (
     ConnectionDiagnosis, ConnectionStatus, inspect_connection, locate_adb, open_google_one_listing, poll_connection,
 )
 from stage_history import latest_history, read_history, record_history
+from android_connection_screen import AndroidConnectionScreen
 
 STEP_TITLES = ("Environment", "Available offers", "30 GB + Gmail Add-on", "Add Ultra", "Remove 30 GB")
 
@@ -674,6 +675,8 @@ class GoogleAITUI(App[None]):
                             yield Button("Check Device & Offers", id="quickstart", variant="primary")
                             yield Button("Environment", id="settings_environment")
                             yield Button("Diagnose Android", id="diagnose")
+                        with Horizontal(classes="action_row"):
+                            yield Button("Android Connection", id="android_connection")
                         with Horizontal(id="help_controls", classes="action_row"):
                             yield Button("Reload", id="reload")
                         for stage in STAGES[:2]:
@@ -1022,6 +1025,19 @@ class GoogleAITUI(App[None]):
             self.query_one(control, Button).disabled = False
         self._update_run_mode()
         self._set_message(guidance)
+
+    @on(Button.Pressed, "#android_connection")
+    def android_connection_pressed(self) -> None:
+        if self.busy or self._diagnosing or self._accounts_loading:
+            return
+        self._invalidate_connection_polls()
+        self._diagnosing = True
+        self.push_screen(AndroidConnectionScreen(), self._android_connection_closed)
+
+    def _android_connection_closed(self, _result: None) -> None:
+        self._diagnosing = False
+        self._invalidate_connection_polls()
+        self._poll_connection()
 
     @on(Button.Pressed, "#diagnose")
     def diagnose_pressed(self) -> None:
