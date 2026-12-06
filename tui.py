@@ -149,6 +149,9 @@ class ProOfferReview(ModalScreen[list[str] | None]):
                        padding: 0 1; border: round #557287; background: #15243a; color: #e7eef6; }
     #review_tabs { height: 2; color: #aabfd0; border-bottom: solid #557287; }
     #review_heading, #review_context { height: 1; background: #10222f; }
+    #review_context Static { width: 1fr; height: 1; text-wrap: nowrap; text-overflow: ellipsis; }
+    #review_context #review_title { width: 17; text-style: bold; }
+    #review_device, #review_account { text-align: right; }
     #review_heading Static { width: 1fr; text-style: bold; }
     #pro_review_count { text-align: right; }
     #pro_review_mode, #pro_review_actions { height: 3; }
@@ -164,7 +167,7 @@ class ProOfferReview(ModalScreen[list[str] | None]):
     #pro_review_custom > .option-list--option-highlighted { background: #103b43; color: #59e2ee; }
     #pro_review_warning { color: #f2bd66; height: auto; }
     #pro_review_rows, #pro_review_footer { height: auto; }
-    #review_keys { height: 1; background: #10222f; color: #aabfd0; }
+    #review_status, #review_keys { height: 1; background: #10222f; color: #aabfd0; }
     """
 
     def __init__(self, trials: list[dict]) -> None:
@@ -181,8 +184,11 @@ class ProOfferReview(ModalScreen[list[str] | None]):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="pro_review_card"):
-            account = self.app.query_one("#account", Static).render().plain
-            yield Static(f"ePlus AI Toolkit     {account}", id="review_context", markup=False)
+            with Horizontal(id="review_context"):
+                yield Static("ePlus AI Toolkit", id="review_title")
+                for field in ("device", "account"):
+                    value = self.app.query_one(f"#{field}", Static).render().plain
+                    yield Static(value, id=f"review_{field}", markup=False)
             yield Static("  Setup        Ultra        [bold underline #59e2ee]Pro[/]", id="review_tabs")
             with Horizontal(id="review_heading"):
                 yield Static("Select Pro offers")
@@ -200,7 +206,8 @@ class ProOfferReview(ModalScreen[list[str] | None]):
             with Horizontal(id="pro_review_actions"):
                 yield Button("Cancel", id="pro_review_cancel")
                 yield Button("Continue to Google Play", id="pro_review_continue", variant="primary")
-            yield Static("Review selection    D  SKU details    Esc  Cancel", id="review_keys")
+            yield Static("[bold]Live status[/]    Review selection", id="review_status")
+            yield Static("D  SKU details    Esc  Cancel", id="review_keys")
 
     def on_mount(self) -> None:
         self._refresh_review()
@@ -582,7 +589,7 @@ class GoogleAITUI(App[None]):
     #progress Static { width: 1fr; height: 1; content-align: center middle; color: #aabfd0; }
     #progress .running { background: #103b43; color: #59e2ee; text-style: bold; }
     #progress .verified { color: #a0e5ca; }
-    #stack_pro_step { width: 18; margin-left: 1; }
+    #stack_pro_step { width: 21; margin-left: 1; }
     #stage_pro { display: none; height: 1; color: #aabfd0; }
     #stack_pro_label { width: 1fr; height: 3; border: round #557287; padding: 0 1; }
     #history { display: none; }
@@ -1358,7 +1365,14 @@ class GoogleAITUI(App[None]):
 
     def _refresh_setup(self) -> None:
         connection = self._connection_state
-        device = "Connected" if connection and connection.state == "connected" else "Not verified"
+        device = "Not checked"
+        if connection:
+            device = {
+                "connected": "Connected" if len(connection.devices) == 1 else "Multiple devices",
+                "disconnected": "Disconnected",
+                "missing_adb": "ADB unavailable",
+                "adb_error": "ADB check failed",
+            }.get(connection.state, "Not verified")
         account = "[#8cdfbb]Verified[/]" if self._offer_check_ready else "Not verified"
         offers = "Not checked"
         if self.busy and self.current_step == 1:
@@ -1417,8 +1431,8 @@ class GoogleAITUI(App[None]):
                     "running": ("●", "Running"), "verified": ("✓", "Verified"),
                     "review": ("!", "Review"), "done": ("✓", "Done"),
                 }[state]
-                node.update(f"{step - 1} {ULTRA_CHANGES[step][0]}" if state == "pending"
-                            else f"{icon} {step - 1} · {text}")
+                stage_label = f"{step - 1} {ULTRA_CHANGES[step][0]}"
+                node.update(stage_label if state == "pending" else f"{icon} {stage_label} · {text}")
                 node.set_class(state == "running", "running")
                 node.set_class(state == "verified", "verified")
             else:

@@ -416,6 +416,27 @@ class AccountCommandTests(unittest.TestCase):
 
 
 class TextualSmokeTests(unittest.IsolatedAsyncioTestCase):
+    async def test_setup_summary_distinguishes_device_states(self):
+        from tui import ConnectionStatus, GoogleAITUI
+
+        with tempfile.TemporaryDirectory() as directory:
+            app = GoogleAITUI(repo=Path(directory))
+            with patch.object(app, "_poll_connection"):
+                async with app.run_test(size=(90, 20)):
+                    for result, label in (
+                        (None, "Not checked"),
+                        (ConnectionStatus("disconnected"), "Disconnected"),
+                        (ConnectionStatus("missing_adb"), "ADB unavailable"),
+                        (ConnectionStatus("adb_error"), "ADB check failed"),
+                        (ConnectionStatus("connected", ("one", "two")), "Multiple devices"),
+                        (ConnectionStatus("connected", ("one",)), "Connected"),
+                    ):
+                        with self.subTest(label=label):
+                            app._connection_state = result
+                            app._refresh_setup()
+                            line = app.query_one("#setup_summary").render().plain.splitlines()[0]
+                            self.assertEqual(line.split("Android device")[1].strip(), label)
+
     async def test_ultra_shows_the_running_step_and_stop_in_the_workflow_row(self):
         from tui import GoogleAITUI
 
@@ -427,7 +448,7 @@ class TextualSmokeTests(unittest.IsolatedAsyncioTestCase):
                     app._start(3, False, active_profile=("test@example.invalid", "emulator-5554"))
                     await pilot.pause()
                     self.assertTrue(app.query_one("#stage_3").has_class("running"))
-                    self.assertIn("2 · Running", str(app.query_one("#stage_3").render()))
+                    self.assertIn("2 Add Ultra · Running", str(app.query_one("#stage_3").render()))
                     self.assertFalse(app.query_one("#stage_2").has_class("verified"))
                     self.assertIn("Ultra Step 2 · Add Ultra", str(app.query_one("#active_step").render()))
                     self.assertEqual(app.query_one("#ultra_stop").region.y, app.query_one("#step").region.y)

@@ -421,6 +421,10 @@ class StackDashboardTests(unittest.IsolatedAsyncioTestCase):
                     self.assertIsInstance(app.screen, ProOfferReview)
                     review = app.screen
                     choices = app.screen.query_one("#pro_review_custom", SelectionList)
+                    for field in ("device", "account"):
+                        self.assertEqual(app.query_one(f"#{field}").render().plain,
+                                         review.query_one(f"#review_{field}").render().plain)
+                    self.assertIn("Review selection", review.query_one("#review_status").render().plain)
                     self.assertEqual("all", review.mode)
                     self.assertIn("Review", str(app.query_one("#stage_pro", Static).render()))
                     self.assertFalse(choices.display)
