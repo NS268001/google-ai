@@ -416,6 +416,27 @@ class AccountCommandTests(unittest.TestCase):
 
 
 class TextualSmokeTests(unittest.IsolatedAsyncioTestCase):
+    async def test_setup_summary_distinguishes_device_states(self):
+        from tui import ConnectionStatus, GoogleAITUI
+
+        with tempfile.TemporaryDirectory() as directory:
+            app = GoogleAITUI(repo=Path(directory))
+            with patch.object(app, "_poll_connection"):
+                async with app.run_test(size=(90, 20)):
+                    for result, label in (
+                        (None, "Not checked"),
+                        (ConnectionStatus("disconnected"), "Disconnected"),
+                        (ConnectionStatus("missing_adb"), "ADB unavailable"),
+                        (ConnectionStatus("adb_error"), "ADB check failed"),
+                        (ConnectionStatus("connected", ("one", "two")), "Multiple devices"),
+                        (ConnectionStatus("connected", ("one",)), "Connected"),
+                    ):
+                        with self.subTest(label=label):
+                            app._connection_state = result
+                            app._refresh_setup()
+                            line = app.query_one("#setup_summary").render().plain.splitlines()[0]
+                            self.assertEqual(line.split("Android device")[1].strip(), label)
+
     async def test_ultra_shows_the_running_step_and_stop_in_the_workflow_row(self):
         from tui import GoogleAITUI
 
@@ -427,7 +448,7 @@ class TextualSmokeTests(unittest.IsolatedAsyncioTestCase):
                     app._start(3, False, active_profile=("test@example.invalid", "emulator-5554"))
                     await pilot.pause()
                     self.assertTrue(app.query_one("#stage_3").has_class("running"))
-                    self.assertIn("2 · Running", str(app.query_one("#stage_3").render()))
+                    self.assertIn("2 Add Ultra · Running", str(app.query_one("#stage_3").render()))
                     self.assertFalse(app.query_one("#stage_2").has_class("verified"))
                     self.assertIn("Ultra Step 2 · Add Ultra", str(app.query_one("#active_step").render()))
                     self.assertEqual(app.query_one("#ultra_stop").region.y, app.query_one("#step").region.y)
@@ -852,7 +873,7 @@ class TextualSmokeTests(unittest.IsolatedAsyncioTestCase):
                             region = app.query_one(selector).region
                             self.assertGreaterEqual(region.y, viewport.y)
                             self.assertLessEqual(region.bottom, viewport.bottom)
-                        self.assertIn("Run this step", str(app.query_one("#run", Button).label))
+                        self.assertIn("Review change", str(app.query_one("#run", Button).label))
                         app.selected_pressed()
                         confirm.assert_called_with(2, False)
 
@@ -1112,7 +1133,7 @@ class TextualSmokeTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(app.query_one("#step", Select).value, 2)
                     self.assertFalse(app.query_one("#stop", Button).display)
                     self.assertFalse(app.query_one("#next", Button).display)
-                    self.assertIn("Run this step", str(app.query_one("#run", Button).label))
+                    self.assertIn("Review change", str(app.query_one("#run", Button).label))
                 popen.assert_not_called()
 
     async def test_run_controls_use_wide_content_not_sidebar(self):
@@ -1460,7 +1481,7 @@ class TextualSmokeTests(unittest.IsolatedAsyncioTestCase):
             if target is run and not run.disabled:
                 self.assertTrue(await pilot.click(run, offset=offset))
                 return run
-        self.fail("Run this step is not clickable after opening the Ultra tab")
+        self.fail("Review change is not clickable after opening the Ultra tab")
 
     async def test_windows_home_opens_step_two_review_without_offer_browsing(self):
         from textual.widgets import Button, Static

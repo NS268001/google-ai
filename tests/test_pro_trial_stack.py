@@ -404,7 +404,7 @@ class StackDashboardTests(unittest.IsolatedAsyncioTestCase):
         return app
 
     async def test_run_step_opens_review_with_default_all_and_no_checkout(self):
-        from textual.widgets import Select, SelectionList
+        from textual.widgets import SelectionList
         with tempfile.TemporaryDirectory() as directory:
             app = self.make_app(directory)
             with (
@@ -419,21 +419,31 @@ class StackDashboardTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(1, run.call_count)
                     self.assertIn("--scan", run.call_args.args[0])
                     self.assertIsInstance(app.screen, ProOfferReview)
-                    mode = app.screen.query_one("#pro_review_mode", Select)
+                    review = app.screen
                     choices = app.screen.query_one("#pro_review_custom", SelectionList)
-                    self.assertEqual("all", mode.value)
+                    for field in ("device", "account"):
+                        self.assertEqual(app.query_one(f"#{field}").render().plain,
+                                         review.query_one(f"#review_{field}").render().plain)
+                    self.assertIn("Review selection", review.query_one("#review_status").render().plain)
+                    self.assertEqual("all", review.mode)
                     self.assertIn("Review", str(app.query_one("#stage_pro", Static).render()))
                     self.assertFalse(choices.display)
-                    mode.value = "exclude15"
+                    review.query_one("#filter_exclude15", Button).press()
                     await pilot.pause()
                     self.assertFalse(choices.display)
-                    mode.value = "custom"
+                    review.query_one("#filter_custom", Button).press()
                     await pilot.pause()
                     self.assertTrue(choices.display)
                     choices.deselect(1)
                     await pilot.pause()
-                    self.assertIn("1 observed offer(s) shown.", str(app.screen.query_one("#pro_review_count", Static).render()))
+                    self.assertIn("1 of 2 selected", str(app.screen.query_one("#pro_review_count", Static).render()))
                     self.assertNotIn("6months", str(app.screen.query_one("#pro_review_rows", Static).render()))
+                    self.assertTrue(choices.render_line(0).text.startswith("[x]"))
+                    self.assertTrue(choices.render_line(1).text.startswith("[ ]"))
+                    await pilot.press("d")
+                    self.assertTrue(review.show_details)
+                    self.assertIn(review.trials[0]["product"], str(review.query_one("#pro_review_rows").render()))
+                    await pilot.press("d")
                     choices.deselect(0)
                     await pilot.pause()
                     self.assertIn("No offers selected.", str(app.screen.query_one("#pro_review_rows", Static).render()))
@@ -455,7 +465,6 @@ class StackDashboardTests(unittest.IsolatedAsyncioTestCase):
                     self.assertIn("Checkout opened on Android", str(app.query_one("#state", Static).render()))
 
     async def test_review_warning_follows_visible_offers(self):
-        from textual.widgets import Select
         from tui_core import PRO_15_MONTH_PRODUCT
         with tempfile.TemporaryDirectory() as directory:
             app = self.make_app(directory)
@@ -467,14 +476,14 @@ class StackDashboardTests(unittest.IsolatedAsyncioTestCase):
                     ]))
                     await pilot.pause()
                     warning = app.screen.query_one("#pro_review_warning", Static)
-                    mode = app.screen.query_one("#pro_review_mode", Select)
+                    review = app.screen
                     self.assertIn("Community reports", str(warning.render()))
                     self.assertIn("not confirmed by Google", str(warning.render()))
-                    mode.value = "exclude15"
+                    review.query_one("#filter_exclude15", Button).press()
                     await pilot.pause()
                     self.assertNotIn("Community reports", str(warning.render()))
                     self.assertIn("compatibility is not guaranteed", str(warning.render()))
-                    mode.value = "all"
+                    review.query_one("#filter_all", Button).press()
                     await pilot.pause()
                     self.assertIn("Community reports", str(warning.render()))
 
