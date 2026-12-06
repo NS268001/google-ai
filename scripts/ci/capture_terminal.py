@@ -22,16 +22,16 @@ OUTPUT = Path(os.environ.get("PREVIEW_OUTPUT", "terminal-previews"))
 XTERM = Path(os.environ["XTERM_DIST"])
 CASES = [
     ("01-startup", "startup", 110, 35,
-     ("Settings", "Ultra", "Pro", "Check Device & Offers", "Auto-detect", "Not checked", "Live Status")),
+     ("Setup", "Ultra", "Pro", "Check Device & Offers", "Auto-detect", "Not checked", "Live Status")),
     ("02-disconnected", "disconnected", 110, 35, ("Android is not connected", "Got it")),
     ("03-offer-found", "offer_found", 110, 35, ("Review the offer check", "Got it")),
-    ("04-step-picker-compact", "step_picker", 90, 20, ("30 GB + Gmail Add-on", "Run this step", "Live Status")),
+    ("04-step-picker-compact", "step_picker", 90, 20, ("Setup", "Ultra", "Pro", "30 GB + Gmail Add-on", "Review change", "Live Status")),
     ("05-approval-compact", "approval", 90, 20, ("Review the 30 GB plan and Gmail add-on?", "Cancel", "Continue")),
     ("06-play-review", "review", 110, 35, ("Verified in Google Play",)),
     ("07-linux-startup", "linux_startup", 110, 35,
-     ("Settings", "Check Device & Offers", "Diagnose Android", "Live Status", "Ready")),
+     ("Setup", "Check Device & Offers", "Diagnose Android", "Live Status", "Ready")),
     ("08-linux-step-picker", "linux_step_picker", 110, 35,
-     ("Step 1 · 30 GB + Gmail Add-on", "Run this step", "Live Status")),
+     ("Step 1 · 30 GB + Gmail Add-on", "Review change", "Live Status")),
     ("09-step1-sku-offers", "sku_offers", 120, 55,
      ("OBSERVED OFFERS (READ-ONLY)", "g1.30gb", "Currency: USD", "Check Device & Offers")),
     ("10-step1-sku-missing", "sku_missing", 120, 55,
@@ -63,21 +63,21 @@ CASES = [
     ("25-step2-approval-wide", "approval_2", 120, 42,
      ("Review the 30 GB plan and Gmail add-on?", "Cancel", "Continue")),
     ("26-direct-step-picker", "direct_step_picker", 120, 64,
-     ("Step 2 · Add Ultra", "Run this step", "Ultra Step 2 checks the existing 30 GB + Gmail Add-on bundle",
+     ("Step 2 · Add Ultra", "Review change", "Ultra Step 2 checks the existing 30 GB + Gmail Add-on bundle",
       "before checkout.")),
     ("27-pro-startup", "pro_startup", 110, 35,
-     ("Pro", "Scan and review Pro offers", "Run this step", "Pro · Ready", "Live Status")),
+     ("Pro", "Scan and review Pro offers", "Scan Pro offers", "Ready", "Live Status")),
     ("28-pro-review-all", "pro_review_all", 120, 42,
-     ("Offer Selection", "All Offers (Default)", "3 observed offer(s) shown.",
-      "Antigravity", "g1.2tb.ai.15months_eft", "Continue", "Cancel")),
+     ("Select Pro offers", "All", "3 of 3 selected",
+      "Antigravity", "15 months", "Continue", "Cancel")),
     ("29-pro-review-exclude15", "pro_review_exclude15", 120, 42,
-     ("Exclude 15-Month Offer", "2 observed offer(s) shown.", "g1.2tb.ai.12months_eft",
-      "g1.2tb.ai.18months_eft", "Continue", "Cancel")),
+     ("Exclude 15 months", "2 of 3 selected", "12 months",
+      "18 months", "Continue", "Cancel")),
     ("30-pro-review-custom", "pro_review_custom", 120, 42,
-     ("Custom Selection", "1 observed offer(s) shown.", "12 months  |  g1.2tb.ai.12months_eft", "Continue", "Cancel")),
+     ("Custom", "1 of 3 selected", "12 months", "Continue", "Cancel")),
     ("31-pro-review-compact", "pro_review_all", 90, 20,
-     ("Offer Selection", "All Offers (Default)", "3 observed offer(s) shown.",
-      "12 months  |  g1.2tb.ai.12months_eft", "Continue", "Cancel")),
+     ("Select Pro offers", "All", "3 of 3 selected",
+      "12 months", "Continue", "Cancel")),
 ]
 
 
@@ -139,10 +139,9 @@ def main():
                         if scenario == "pro_startup":
                             matches = matches and "Review offers" not in visible
                         if scenario == "pro_review_exclude15":
-                            matches = matches and "g1.2tb.ai.15months_eft" not in visible
+                            matches = matches and "Antigravity may be unavailable" not in visible
                         if scenario == "pro_review_custom":
-                            matches = matches and "|  g1.2tb.ai.15months_eft" not in visible
-                            matches = matches and "|  g1.2tb.ai.18months_eft" not in visible
+                            matches = matches and "18 months" in visible
                         if not matches:
                             found_at = None
                         elif found_at is None:

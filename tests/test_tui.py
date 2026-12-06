@@ -852,7 +852,7 @@ class TextualSmokeTests(unittest.IsolatedAsyncioTestCase):
                             region = app.query_one(selector).region
                             self.assertGreaterEqual(region.y, viewport.y)
                             self.assertLessEqual(region.bottom, viewport.bottom)
-                        self.assertIn("Run this step", str(app.query_one("#run", Button).label))
+                        self.assertIn("Review change", str(app.query_one("#run", Button).label))
                         app.selected_pressed()
                         confirm.assert_called_with(2, False)
 
@@ -1112,7 +1112,7 @@ class TextualSmokeTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(app.query_one("#step", Select).value, 2)
                     self.assertFalse(app.query_one("#stop", Button).display)
                     self.assertFalse(app.query_one("#next", Button).display)
-                    self.assertIn("Run this step", str(app.query_one("#run", Button).label))
+                    self.assertIn("Review change", str(app.query_one("#run", Button).label))
                 popen.assert_not_called()
 
     async def test_run_controls_use_wide_content_not_sidebar(self):
@@ -1460,7 +1460,7 @@ class TextualSmokeTests(unittest.IsolatedAsyncioTestCase):
             if target is run and not run.disabled:
                 self.assertTrue(await pilot.click(run, offset=offset))
                 return run
-        self.fail("Run this step is not clickable after opening the Ultra tab")
+        self.fail("Review change is not clickable after opening the Ultra tab")
 
     async def test_windows_home_opens_step_two_review_without_offer_browsing(self):
         from textual.widgets import Button, Static

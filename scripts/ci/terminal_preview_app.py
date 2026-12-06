@@ -82,10 +82,10 @@ class PreviewApp(GoogleAITUI):
 
             def configure():
                 mode = scenario.removeprefix("pro_review_")
-                screen.query_one("#pro_review_mode", Select).value = mode
+                screen.query_one(f"#filter_{mode}", Button).press()
                 if mode == "custom":
                     screen.query_one("#pro_review_custom", SelectionList).deselect(1)
-                    screen.query_one("#pro_review_custom", SelectionList).deselect(2)
+                    screen.query_one("#pro_review_custom", SelectionList).deselect(0)
 
             self.push_screen(screen)
             screen.call_after_refresh(configure)
