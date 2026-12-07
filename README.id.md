@@ -1,6 +1,6 @@
 # ePlus AI Toolkit — Bahasa Indonesia
 
-<!-- Source README.md git-blob: 9b187dc0004800a081d742991759567a6a0e8dcf -->
+<!-- Source README.md git-blob: 396c9fde02a1ed79dff0af29ae023d6a4aba97f0 -->
 
 [English](README.md) · [Tiếng Việt](README.vi.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md) · **Bahasa Indonesia** · [Filipino](README.fil.md) · [Русский](README.ru.md)
 
@@ -14,7 +14,9 @@ Toolkit terminal untuk **Windows, macOS dan Linux** guna memeriksa penawaran Goo
 > **Proyek tidak resmi; pembayaran nyata mungkin terjadi.** Langkah dasbor **2–4** dapat membuka halaman pembayaran Google Play untuk konfirmasi manual. Skrip CLI lama mungkin memulai pembelian otomatis; gunakan dasbor yang dipelihara. Periksa akun, tagihan hari ini, harga berikutnya dan tanggal perpanjangan di Google Play. Daftar penawaran dan pesan pembayaran saja tidak membuktikan kelayakan atau aktivasi.
 
 > [!NOTE]
-> **Biaya awal berpotensi serendah US$3.08 termasuk pajak.** Menurut pengelola, total biaya awal perubahan langganan bisa sebesar itu apabila perubahan berikutnya tidak dikenai biaya tambahan. Langganan awal **30 GB + Gmail Professional Add-on** terdiri dari US$0.89/bulan + US$2.00/bulan, pajak negara bagian US$0.14 dan pajak lokal US$0.05, total US$3.08/bulan untuk paket awal. Ini biaya langganan nyata, bukan penahanan dana verifikasi kartu atau harga berulang Google AI Ultra. Bukti pembayaran awal tidak menetapkan biaya atau keberhasilan perubahan berikutnya. Pajak, kelayakan, biaya tambahan dan harga perpanjangan dapat berbeda. Tinjau setiap pembayaran sebelum mengonfirmasi; akses lanjutan dan pengembalian dana tidak dijamin.
+> **Harga Ultra yang terlihat (7 Desember 2026).** Google Play menampilkan **US$99.99 + pajak untuk Google AI Ultra (20 TB)** dan **US$199.99 + pajak untuk Google AI Ultra (30 TB)**. Judulnya **Google AI Pro (5 TB) + add-ons**; 5 TB adalah kapasitas Pro, bukan Ultra. Ini contoh tagihan hari ini, bukan penahanan dana verifikasi atau harga yang dijamin. Gunakan hanya penawaran yang memenuhi syarat dan lanjutkan hanya jika mampu membayar biaya penuh serta perpanjangan. Tangkapan layar hanya menunjukkan checkout terbuka, bukan pembayaran selesai, pengembalian dana, atau aktivasi. Satu bulan Ultra gratis belum terverifikasi dan tidak dijamin.
+>
+> **Hanya paket awal Plan A lama — US$3.08 termasuk pajak.** Langganan awal **30 GB + Gmail Professional Add-on** terdiri dari US$0.89/bulan + US$2.00/bulan, pajak negara bagian US$0.14 dan pajak lokal US$0.05, total US$3.08/bulan untuk paket awal. Ini biaya langganan nyata, bukan penahanan dana verifikasi kartu atau harga berulang Google AI Ultra. Bukti pembayaran awal tidak menetapkan biaya atau keberhasilan perubahan berikutnya. Pajak, kelayakan, biaya tambahan dan harga perpanjangan dapat berbeda. Tinjau setiap pembayaran sebelum mengonfirmasi; akses lanjutan dan pengembalian dana tidak dijamin.
 
 ## 1. Penafian
 
@@ -135,7 +137,7 @@ Status Ready → Scanning → Review. Continue meminta pembukaan pembayaran; pem
 | --- | --- | --- |
 | Tab | **Ultra** — paket satu kali bawaan (`30 TB` `g1.ai.pro` atau `20 TB` `g1.20tb.v2`), plus **Legacy steps  +** (CLI/riwayat 2–4) | Pro, satu langkah, **Run this step** |
 | Fungsi | Menggabungkan uji coba Pro `$0` + Ultra berbayar terpilih di akhir; **Legacy steps  +** meninjau perubahan 30 GB + Gmail Add-on, Ultra, lalu 30 GB | Memindai metadata penawaran Pro |
-| Biaya | Biaya nyata; alur satu kali menagih tarif bulanan lokal Ultra hari ini; paket awal Plan A terdokumentasi US$3.08 | Harga dan verifikasi kartu ditentukan Google |
+| Biaya | Harga teramati: US$99.99 + pajak (20 TB) atau US$199.99 + pajak (30 TB); total dan perpanjangan mengikuti Google Play. US$3.08 hanya untuk paket awal Plan A lama. | Harga dan verifikasi kartu ditentukan Google |
 | Sebelum pembayaran | Dialog persetujuan terpisah (item, harga, peringatan) tiap pembayaran | Continue/Cancel; Google One dan Google Pay dapat tertutup di Android |
 | Konfirmasi | Manual di Google Play | Tinjau syarat resmi; toolkit tidak otomatis mengonfirmasi |
 | Akun | Membaca akun Play aktif; langkah 3–4 Plan A butuh pembelian sebelumnya yang sesuai | Google menentukan kelayakan |
