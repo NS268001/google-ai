@@ -1,6 +1,6 @@
 # ePlus AI Toolkit — 한국어
 
-<!-- Source README.md git-blob: 9b187dc0004800a081d742991759567a6a0e8dcf -->
+<!-- Source README.md git-blob: 396c9fde02a1ed79dff0af29ae023d6a4aba97f0 -->
 
 [English](README.md) · [Tiếng Việt](README.vi.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · **한국어** · [Español](README.es.md) · [Français](README.fr.md) · [Bahasa Indonesia](README.id.md) · [Filipino](README.fil.md) · [Русский](README.ru.md)
 
@@ -16,7 +16,9 @@
 > **비공식 도구이며 실제 요금이 청구될 수 있습니다.** 대시보드의 Step 2–4에서는 Google Play 결제 화면이 열리며 사용자가 직접 확인합니다. 기존 Pro CLI의 Step 2–5는 확인 절차를 거친 뒤 **Subscribe**를 자동으로 누를 수 있습니다. Google Play에서 계정, 오늘 결제할 금액, 갱신 요금과 날짜를 확인하세요. 혜택 목록이나 결제 메시지만으로 구독을 확인할 수 없습니다.
 
 > [!NOTE]
-> **총 초기 비용 — 세금 포함 US$3.08까지 낮아질 수 있습니다.** 유지관리자에 따르면 이후 구독 변경에 추가 요금이 발생하지 않는다면 전체 절차의 초기 비용은 **US$3.08**에 그칠 수 있습니다. 초기 **30 GB + Gmail Professional Add-on** 구독 내역은 월 US$0.89 + US$2.00, 주 판매세 US$0.14 및 지방 판매세 US$0.05로 초기 요금제의 합계는 **월 US$3.08**입니다. 이는 실제 구독 요금이며 카드 확인용 승인 보류나 Google AI Ultra의 갱신 요금이 아닙니다. 영수증은 초기 요금제만 보여 주며 이후 변경 비용이나 성공 여부를 증명하지 않습니다. 세금, 자격, 추가 요금, 갱신 요금은 다를 수 있습니다. 확정 전 매번 Google Play 결제 화면을 확인하세요. 지속적인 이용이나 환불은 보장되지 않습니다.
+> **Ultra 결제 화면에 표시된 가격(2026년 12월 7일).** Google Play에 **Google AI Ultra (20 TB): US$99.99 + 세금**, **Google AI Ultra (30 TB): US$199.99 + 세금**이 표시되었습니다. 제목은 **Google AI Pro (5 TB) + add-ons**이며 5 TB는 Pro 용량이지 Ultra가 아닙니다. 당일 청구액의 예시이며 카드 확인용 승인 보류나 보장 가격이 아닙니다. 자격이 있는 혜택만 이용하고 전액과 갱신 비용을 부담할 수 있을 때만 진행하세요. 화면은 결제 창이 열렸음을 보여 줄 뿐 결제 완료, 환불 또는 활성화를 입증하지 않습니다. Ultra 한 달 무료 이용은 확인되거나 보장되지 않았습니다.
+>
+> **이전 Plan A의 초기 묶음에만 해당 — 세금 포함 US$3.08.** 초기 **30 GB + Gmail Professional Add-on** 구독 내역은 월 US$0.89 + US$2.00, 주 판매세 US$0.14 및 지방 판매세 US$0.05로 초기 요금제의 합계는 **월 US$3.08**입니다. 이는 실제 구독 요금이며 카드 확인용 승인 보류나 Google AI Ultra의 갱신 요금이 아닙니다. 영수증은 초기 요금제만 보여 주며 이후 변경 비용이나 성공 여부를 증명하지 않습니다. 세금, 자격, 추가 요금, 갱신 요금은 다를 수 있습니다. 확정 전 매번 Google Play 결제 화면을 확인하세요. 지속적인 이용이나 환불은 보장되지 않습니다.
 
 ## 면책 고지
 
@@ -158,7 +160,7 @@ Windows에서 **Check Device & Offers**를 실행하면 ADB를 찾고, 필요한
 |---|---|---|
 | 대시보드 탭 | **Ultra**: 기본 원샷 묶음(`30 TB` `g1.ai.pro` / `20 TB` `g1.20tb.v2`) + **Legacy steps  +**(CLI와 기록에서는 Step 2–4) | **Pro**: 한 단계, **Run this step** |
 | 기능 | `$0` Pro 체험 + 선택한 유료 Ultra를 마지막에 묶어 결제 요청; **Legacy steps  +**는 **30 GB + Gmail Add-on**에서 **Ultra**로 바꾼 뒤 **30 GB** 제거 | Pro 체험 혜택 정보를 검색하고 선택 화면 표시 |
-| 필요한 금액 | 실제 구독 요금이 청구됩니다. 원샷 묶음은 당일 월간 Ultra 금액이 청구될 수 있으며, 문서에 기록된 Plan A 초기 묶음은 US$3.08입니다(상단 참조) | 가격과 카드 확인 요건은 Google이 결정합니다. 공식 결제 화면을 확인하세요 |
+| 필요한 금액 | 표시 예시: US$99.99 + 세금(20 TB), US$199.99 + 세금(30 TB). 실제 금액과 갱신 조건은 Google Play에서 확인하세요. US$3.08은 이전 Plan A의 초기 묶음에만 해당합니다. | 가격과 카드 확인 요건은 Google이 결정합니다. 공식 결제 화면을 확인하세요 |
 | 결제 전 | 결제마다 항목·금액·경고가 포함된 별도 승인 대화상자 표시 | 검색 결과와 Continue 및 Cancel을 표시; Android의 Google One과 Google Pay가 종료될 수 있습니다 |
 | 최종 확인 | Google Play에서 직접 확인합니다 | Continue는 Android 결제 화면 열기를 요청합니다. 확인 전에 실제 조건을 검토하세요. 도구는 구독을 자동으로 확인하지 않습니다 |
 | 계정 | 활성 Play 계정을 읽습니다; Plan A Step 3–4는 일치하는 이전 구매 내역 필요 | 자격은 Google이 결정합니다 |
