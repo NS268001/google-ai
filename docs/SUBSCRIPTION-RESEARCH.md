@@ -18,3 +18,24 @@ The output distinguishes matching owned subscriptions, different plans, and no o
 The current implementation classifies manually verified observations, not live Android or Google API results. Google Play Billing is app-scoped; no private database reader, injection, account switching, checkout, or payment is used. No inputs are persisted. Exact English labels are an experimental limitation. Future device UI research requires redacted fixtures, explicit page/account confirmation, and separate review.
 
 Live account/device validation remains outstanding. Do not interpret the diagnostic as proof of upgrade eligibility or guaranteed pricing.
+
+## Android foreground probe (experimental)
+
+Open the relevant screen manually on the authorized device and intended account. Run one command per screen:
+
+```sh
+python subscription_ui_probe.py --page membership
+python subscription_ui_probe.py --page subscription
+```
+
+For multiple ADB transports, supply the intended device explicitly with `--serial`. The probe reads the current accessibility hierarchy only, checks the expected application and page heading, and reports one recognized plan candidate or UNKNOWN. It does not navigate, tap, switch accounts, require root, inject code, or invoke billing. A temporary UI dump is created on the device and cleanup is attempted even on failure; do not share a raw dump. No raw UI or device identifiers are printed by the probe.
+
+Candidate output does not establish account identity, ownership, billing state, or eligibility. Confirm these independently; do not treat the candidate as authorization for any checkout. Page headings and exact English plan labels are based on synthetic fixtures, not verified live UI captures. Unrecognized locales and ambiguous screens return UNKNOWN.
+
+Offline test command:
+
+```sh
+python -m unittest discover -s tests -p 'test_subscription*.py' -v
+```
+
+This branch is based on main; no stable launcher, dashboard or payment flow is modified.
