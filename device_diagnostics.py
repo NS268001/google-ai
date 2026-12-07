@@ -18,7 +18,7 @@ import sys
 from device_selector import online_serials, prefer_alias, same_boot_transports
 
 
-FRIDA_REQUIRED = "16.5.9"
+FRIDA_REQUIRED = "16.7.19"
 ANDROID_16_SDK = 36
 GOOGLE_ONE = "com.google.android.apps.subscriptions.red"
 GOOGLE_PLAY = "com.android.vending"
@@ -247,7 +247,7 @@ def inspect_connection(platform_name: str | None = None) -> ConnectionDiagnosis:
     if frida != FRIDA_REQUIRED:
         return ConnectionDiagnosis(
             "frida_mismatch", "Android connection found", tuple(details),
-            "The toolkit uses Frida 16.5.9. Use the platform's existing setup workflow to verify compatibility; no changes were made.",
+            "The toolkit uses Frida 16.7.19. Use the platform's existing setup workflow to verify compatibility; no changes were made.",
         )
     return ConnectionDiagnosis(
         "connected", "Basic Android connection found", tuple(details),

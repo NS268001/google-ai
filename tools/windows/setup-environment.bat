@@ -7,7 +7,7 @@ set PYTHONIOENCODING=utf-8
 echo ============================================================
 echo   Google Ultra / Pro one-click setup
 echo   - check Python
-echo   - install frida 16.5.9
+echo   - install frida 16.7.19
 echo   - find or download adb
 echo   - connect MuMu and self-check
 echo ============================================================

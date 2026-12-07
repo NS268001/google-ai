@@ -30,7 +30,7 @@
 - **Windows**, PowerShell **5.1+**, Python **3.10+**.
 - **MuMuPlayer를 별도로 설치**하고 Android 인스턴스에서 root 및 ADB 디버깅을 활성화합니다.
 - Android에 **Google Play Store**와 **Google One**을 설치하고 대상 Google 계정으로 로그인합니다.
-- 도구는 필요하면 **Android SDK Platform-Tools(ADB)**와 **Frida 16.5.9**를 찾아 설치/준비할 수 있지만 **MuMuPlayer 자체를 자동으로 설치하지 않습니다**. Frida 호환성은 Android 버전에 따라 달라집니다.
+- 도구는 필요하면 **Android SDK Platform-Tools(ADB)**와 **Frida 16.7.19**를 찾아 설치/준비할 수 있지만 **MuMuPlayer 자체를 자동으로 설치하지 않습니다**. Frida 호환성은 Android 버전에 따라 달라집니다.
 
 **MuMuPlayer 공식 다운로드:** [mumuplayer.com/download](https://www.mumuplayer.com/download/)에서 Windows 버전을 선택하세요. 비공식 미러는 피하세요. 추가 설명: [설치 Wiki](https://github.com/hoangsvit/google-ai/wiki/Install).
 
@@ -160,7 +160,7 @@ ADB에서 실제로 표시되는 시리얼만 사용하세요. `-Force`는 계�
 ## 5. 결과와 문제 해결
 
 - **MuMu/ADB가 감지되지 않음:** 에뮬레이터 실행, root/ADB 권한 및 장치 상태를 확인하세요.
-- **Frida 오류:** 로그와 **16.5.9** / Android 호환성을 확인하세요.
+- **Frida 오류:** 로그와 **16.7.19** / Android 호환성을 확인하세요.
 - **프로모션이 없음:** Google One / Play Store를 열고 **Step 1**을 다시 실행하세요.
 - **계정 불일치:** Play Store 프로필을 확인하고 검증을 우회하지 마세요.
 - **결제 제출 시도:** 구독 성공과 다릅니다. 재시도 전에 Google Play에서 상태를 확인하세요.

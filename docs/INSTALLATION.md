@@ -12,7 +12,7 @@
 - **MuMuPlayer installed separately**, started with an Android instance that permits root and ADB access.
 - **Google Play Store** and **Google One** installed and signed into the intended Google account inside Android.
 - A connection to Android through ADB. The toolkit can locate or download **Android SDK Platform-Tools** when ADB is missing; it does **not** install the Android emulator.
-- A compatible **Frida 16.5.9** host/device environment. The setup helper can prepare Frida, but compatibility depends on the emulator and Android version.
+- A compatible **Frida 16.7.19** host/device environment. The setup helper can prepare Frida, but compatibility depends on the emulator and Android version.
 
 ### Step 1 — Install MuMuPlayer
 

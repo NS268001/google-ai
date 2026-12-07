@@ -93,7 +93,7 @@ PRODUCT = "g1.play.20tb"                            # Ultra 5x / 20TB
 OFFER = "eft-12month"                               # Historical promotional offer ID
 MODULE_REMOTE = "/data/local/tmp/module_521.apk"
 FRIDA_REMOTE = "/data/local/tmp/frida-server"
-FRIDA_REQUIRED = "16.5.9"
+FRIDA_REQUIRED = "16.7.19"
 REPORT_DIR = Path("ultra0-report")
 
 def report_filename(email: str) -> str:
@@ -258,7 +258,7 @@ def ensure_frida_client():
 
 
 def ensure_frida_server():
-    """Check running Frida version; replace 17.x with the matching 16.5.9 build."""
+    """Check running Frida version; replace 17.x with the matching 16.7.19 build."""
     ensure_frida_client()
     running = sh("shell", "pidof frida-server || true").strip()
     try:

@@ -30,7 +30,7 @@
 - **Windows**、PowerShell **5.1 以上**、Python **3.10 以上**。
 - **MuMuPlayer を別途インストール**し、Android インスタンスの root と ADB デバッグを有効にする。
 - Android 内に **Google Play Store** と **Google One** を用意し、対象アカウントでログインする。
-- ツールは **Android SDK Platform-Tools（ADB）** や **Frida 16.5.9** を検出・準備できますが、**MuMuPlayer 自体はダウンロード／インストールしません**。Frida の互換性は Android バージョンに依存します。
+- ツールは **Android SDK Platform-Tools（ADB）** や **Frida 16.7.19** を検出・準備できますが、**MuMuPlayer 自体はダウンロード／インストールしません**。Frida の互換性は Android バージョンに依存します。
 
 **公式 MuMuPlayer ダウンロード：**[mumuplayer.com/download](https://www.mumuplayer.com/download/) から Windows 版を選んでください。非公式ミラーは避けてください。詳しくは[インストール Wiki](https://github.com/hoangsvit/google-ai/wiki/Install)を参照。
 
@@ -160,7 +160,7 @@ TUI とは異なり、個別の `-Step 2..5` には **PowerShell 側で追加の
 ## 5. よくある問題と結果
 
 - **MuMu/ADB が見つからない：**エミュレーターの起動、root、ADB 許可、接続を確認。
-- **Frida エラー：**ログと **16.5.9** / Android の互換性を確認。
+- **Frida エラー：**ログと **16.7.19** / Android の互換性を確認。
 - **オファーがない：**Google One / Play Store を起動し、**Step 1** を再実行。
 - **アカウントが異なる：**Play Store のログイン先を確認し、チェックを回避しない。
 - **チェックアウト送信表示：**契約成立とは限りません。再試行前に Google Play で確認。

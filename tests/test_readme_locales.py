@@ -60,7 +60,7 @@ class ReadmeLocalesTests(unittest.TestCase):
 
     def test_diagnostic_commands_and_account_checks_remain_in_full_guides(self):
         commands = (".\\run-all.ps1", "-Step 1")
-        labels = ("Frida 16.5.9", "Google Play", "MuMuPlayer",
+        labels = ("Frida 16.7.19", "Google Play", "MuMuPlayer",
                   "Verified in Google Play", "David Nguyen (@hoangsvit)")
         for overview in HISTORICAL_OVERVIEWS:
             with self.subTest(file=overview):

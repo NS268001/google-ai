@@ -30,7 +30,7 @@ Dự án độc lập, **không liên kết, được tài trợ hoặc chứng 
 - **Windows**, PowerShell **5.1+** và Python **3.10+**.
 - Tự cài **MuMuPlayer**, bật quyền root và ADB trên máy ảo Android.
 - Cài **Google Play Store** và **Google One** trong Android; đăng nhập đúng tài khoản cần kiểm tra.
-- Công cụ có thể tìm hoặc tải **Android SDK Platform-Tools (ADB)** và cài **Frida 16.5.9** khi cần. **Không tự tải hoặc cài MuMuPlayer**. Tính tương thích Frida phụ thuộc phiên bản Android.
+- Công cụ có thể tìm hoặc tải **Android SDK Platform-Tools (ADB)** và cài **Frida 16.7.19** khi cần. **Không tự tải hoặc cài MuMuPlayer**. Tính tương thích Frida phụ thuộc phiên bản Android.
 
 **Link MuMu chính thức:** [mumuplayer.com/download](https://www.mumuplayer.com/download/) (chọn bản Windows). Không dùng nguồn tải không chính thức.
 
@@ -162,7 +162,7 @@ Chỉ sử dụng serial thực tế từ ADB. Tránh `-Force` vì nó bỏ qua 
 ## 5. Kết quả và xử lý lỗi
 
 - **Không tìm thấy MuMu/ADB:** kiểm tra máy ảo, root, ADB và trạng thái kết nối.
-- **Lỗi Frida:** mở log và kiểm tra phiên bản **16.5.9**/khả năng tương thích Android.
+- **Lỗi Frida:** mở log và kiểm tra phiên bản **16.7.19**/khả năng tương thích Android.
 - **Không có ưu đãi:** mở Google One/Play Store, rồi chạy lại **Step 1**.
 - **Sai tài khoản:** xác nhận đúng hồ sơ Google Play, không bỏ qua xác minh.
 - **Checkout đã gửi nhưng chưa xác nhận:** không coi là gia hạn; kiểm tra trực tiếp Google Play trước khi thử lại.

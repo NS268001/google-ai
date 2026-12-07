@@ -51,7 +51,7 @@ Read the **[full disclaimer](DISCLAIMER.md)** and [security precautions](SECURIT
 | Android connection | Rooted, ADB-enabled Android instance; **MuMuPlayer for Windows** is supported by the project workflow | Rooted Android device or compatible emulator; **MuMuPlayer Pro for Mac** is an Apple Silicon option, not an Intel Mac solution | Rooted USB Android device, one authorized ADB connection |
 | Android apps | Google Play Store and Google One, signed in to the intended account | Same; must be available on the chosen Android device/emulator | Google Play Store and Google One on the phone |
 | ADB / Platform-Tools | Launcher can locate/download ADB when needed | Install separately, e.g. `brew install android-platform-tools`; verify with `adb devices` | Install Platform-Tools separately; `PATH` or `ADB_PATH` |
-| Frida | **16.5.9**, prepared by the Windows setup helper as needed | **16.5.9**, installed into the local `.venv` by the Mac launcher; Android-side compatibility must be checked | **16.5.9**, Android 16+ blocked |
+| Frida | **16.7.19**, prepared by the Windows setup helper as needed | **16.7.19**, installed into the local `.venv` by the Mac launcher; Android-side compatibility must be checked | **16.7.19**, Android 16+ blocked |
 | Start command | `.\run-all.ps1` | `sh run-macos.sh` (or `ePlus-AI-Toolkit.command`) | `sh run-linux.sh` |
 
 All three platforms need an authorized, correctly configured Android environment. The shared dashboard exposes Steps 0–4. Real Mac/MuMu checkout and Linux rooted-device end-to-end tests remain **unverified**. See the [Windows guide](docs/INSTALLATION.md), [macOS guide](docs/MACOS-PREVIEW.md) and [Linux guide](docs/LINUX.md).
@@ -62,7 +62,7 @@ All three platforms need an authorized, correctly configured Android environment
 - **MuMuPlayer installed separately**, started with an Android instance that permits root and ADB access.
 - **Google Play Store** and **Google One** installed and signed into the intended Google account inside Android.
 - A connection to Android through ADB. The toolkit can locate or download **Android SDK Platform-Tools** when ADB is missing; it does **not** install the Android emulator.
-- A compatible **Frida 16.5.9** host/device environment. The setup helper can prepare Frida, but compatibility depends on the emulator and Android version.
+- A compatible **Frida 16.7.19** host/device environment. The setup helper can prepare Frida, but compatibility depends on the emulator and Android version.
 
 ### Step 1 — Install MuMuPlayer
 
@@ -121,7 +121,7 @@ adb devices
 sh run-macos.sh
 ```
 
-The launcher prepares Textual and Frida 16.5.9 in a local `.venv`. Optional commands: `sh run-macos.sh --check` (Android/Frida check; may alter settings), `sh run-macos.sh --list` (offers only), and `sh run-macos.sh --step 2` (preselect Step 2 in the TUI; **does not automatically pay**). The `ePlus-AI-Toolkit.command` file is a Finder-friendly Terminal launcher, **not a signed or notarized .app**.
+The launcher prepares Textual and Frida 16.7.19 in a local `.venv`. Optional commands: `sh run-macos.sh --check` (Android/Frida check; may alter settings), `sh run-macos.sh --list` (offers only), and `sh run-macos.sh --step 2` (preselect Step 2 in the TUI; **does not automatically pay**). The `ePlus-AI-Toolkit.command` file is a Finder-friendly Terminal launcher, **not a signed or notarized .app**.
 
 The macOS dashboard requires explicit confirmation for Steps 2–4. Real Mac/MuMu checkout and subscription activation remain unverified. [Full macOS guide](docs/MACOS-PREVIEW.md).
 
@@ -137,13 +137,13 @@ cd google-ai
 sh run-linux.sh
 ```
 
-The `main` branch is the stable entrypoint for Linux. The launcher opens the dashboard and installs pinned Textual and Frida 16.5.9 dependencies into a local `.venv`. If Ubuntu cannot create that environment, install `python3-venv` or the venv package for your Python version.
+The `main` branch is the stable entrypoint for Linux. The launcher opens the dashboard and installs pinned Textual and Frida 16.7.19 dependencies into a local `.venv`. If Ubuntu cannot create that environment, install `python3-venv` or the venv package for your Python version.
 
 - `sh run-linux.sh --check` runs Step 0, which can modify Android, Frida or network settings.
 - `sh run-linux.sh --list` runs Step 1 to list offers without requesting checkout. It can also prepare the Android environment.
 - `sh run-linux.sh --step 3` opens Advanced controls with Step 3 selected. `sh run-linux.sh --sequence` opens guided controls starting at Step 2. Neither starts a stage on launch.
 
-**Android 16 and later:** The Linux launcher stops before device setup because pinned Frida 16.5.9 predates Android 16 support. **Diagnose Android connection** remains available for USB checks.
+**Android 16 and later:** The Linux launcher stops before device setup because pinned Frida 16.7.19 predates Android 16 support. **Diagnose Android connection** remains available for USB checks.
 
 **Dashboard Steps 2–4 can incur real Google Play charges.** Each requires separate approval, a verified current Play account and a matching offer. Verify the subscription and renewal date in Google Play before continuing in guided mode. Linux checkout coverage uses mocks. An end-to-end device check is pending. [Linux setup, USB troubleshooting and verification](docs/LINUX.md).
 
@@ -236,7 +236,7 @@ The Windows CLI supports setup and diagnostics. Direct Pro checkout commands are
 | Problem or result | What to check |
 | --- | --- |
 | **MuMu / ADB not detected** | Install/start MuMu separately, enable root/ADB, verify the correct connected Android instance and authorization. |
-| **Frida setup failure** | Review technical details; Frida **16.5.9** must be compatible with the host and device. |
+| **Frida setup failure** | Review technical details; Frida **16.7.19** must be compatible with the host and device. |
 | **No offers / `offer_query_failed`** | Open Google One and Google Play on the target Android instance and run Step 1 again. |
 | **Account not verified / wrong account** | Inspect the active Google Play profile; do not bypass verification. |
 | **Checkout submitted; check Google Play** | The tool attempted to submit checkout; it has **not** verified a successful subscription or extension. |

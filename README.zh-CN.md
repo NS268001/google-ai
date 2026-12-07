@@ -1,6 +1,6 @@
 # ePlus AI Toolkit — 简体中文
 
-<!-- Source README.md git-blob: cb16c14d77e838c5e51795dde76e00beca202acf -->
+<!-- Source README.md git-blob: 12cde012a672fd11649db04f5c112c70ff0f36a1 -->
 
 [English](README.md) · [Tiếng Việt](README.vi.md) · **简体中文** · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md) · [Bahasa Indonesia](README.id.md) · [Filipino](README.fil.md) · [Русский](README.ru.md)
 
@@ -51,7 +51,7 @@ git pull --ff-only
 | Android 环境 | 已开启 root 和 ADB 的设备或模拟器；项目提供 **Windows 版 MuMuPlayer** 的操作流程 | 已 root 的 Android 设备或兼容模拟器；**Mac 版 MuMuPlayer Pro** 适用于 Apple Silicon，不支持 Intel Mac | USB 连接已 root 的 Android 手机，仅允许一台 ADB 设备 |
 | Android 应用 | Google Play Store 和 Google One，并登录要检查的账户 | 所选 Android 设备上同样需要安装这两个应用 | 手机须安装 Google Play Store 与 Google One |
 | ADB | 工具可按需查找或下载 Android SDK Platform-Tools | 需单独安装，例如 `brew install android-platform-tools`；使用 `adb devices` 检查连接 | 单独安装 Platform-Tools，配置 `PATH` 或 `ADB_PATH` |
-| Frida | **16.5.9**，可由 Windows 配置程序准备 | 在 `.venv` 中安装 **16.5.9**，仍需核实与 Android 的兼容性 | **16.5.9**，不支持 Android 16+ |
+| Frida | **16.7.19**，可由 Windows 配置程序准备 | 在 `.venv` 中安装 **16.7.19**，仍需核实与 Android 的兼容性 | **16.7.19**，不支持 Android 16+ |
 | 启动命令 | `.\run-all.ps1` | `sh run-macos.sh` 或 `ePlus-AI-Toolkit.command` | `sh run-linux.sh` |
 
 无论使用哪种系统，都需要一个已经正确配置、且你有权访问的 Android 环境。虽然 macOS 版本已实现 Steps 0–4，**但尚未在真实 Mac/MuMu 环境中验证支付流程**。另请参考 [Windows 指南](docs/INSTALLATION.md)和 [macOS 指南](docs/MACOS-PREVIEW.md)。
@@ -61,7 +61,7 @@ git pull --ff-only
 - Windows，已安装 **PowerShell 5.1 或更高版本**及 **Python 3.10 或更高版本**。
 - 自行安装 MuMuPlayer，并为 Android 实例启用 root 和 ADB 调试。
 - 在 Android 中安装 Google Play Store 和 Google One，使用要检查优惠的 Google 账户登录。
-- 准备可连接的 ADB 和兼容的 **Frida 16.5.9**。本工具可协助配置，但**不会代为安装 MuMuPlayer**。
+- 准备可连接的 ADB 和兼容的 **Frida 16.7.19**。本工具可协助配置，但**不会代为安装 MuMuPlayer**。
 
 ### 第一步 — 安装 MuMuPlayer
 
@@ -129,13 +129,13 @@ sh run-linux.sh
 
 **使用 `main` 分支：** Linux 功能合并后，请按上述命令直接克隆 `main`，无需切换到实验分支或 PR 分支。
 
-请选择包含 `run-linux.sh` 的版本。启动脚本会打开界面，并在本地 `.venv` 中安装固定版本的 Textual 和 Frida 16.5.9。如果 Ubuntu 无法创建虚拟环境，请安装 `python3-venv` 或与当前 Python 版本对应的 venv 软件包。
+请选择包含 `run-linux.sh` 的版本。启动脚本会打开界面，并在本地 `.venv` 中安装固定版本的 Textual 和 Frida 16.7.19。如果 Ubuntu 无法创建虚拟环境，请安装 `python3-venv` 或与当前 Python 版本对应的 venv 软件包。
 
 - `sh run-linux.sh --check` 运行第 0 步，可能更改 Android、Frida 或网络设置。
 - `sh run-linux.sh --list` 运行第 1 步以查看优惠，不会发起结账，但仍可能配置 Android 环境。
 - `sh run-linux.sh --step 3` 打开高级设置并预选第 3 步。 `sh run-linux.sh --sequence` 打开从第 2 步开始的引导设置。两个命令都只打开界面，不会执行步骤。
 
-**Android 16 及更高版本：** 固定使用的 Frida 16.5.9 尚不支持 Android 16，因此 Linux 启动脚本会在配置设备前停止。仍可通过 **Diagnose Android connection** 检查 USB 连接。
+**Android 16 及更高版本：** 固定使用的 Frida 16.7.19 尚不支持 Android 16，因此 Linux 启动脚本会在配置设备前停止。仍可通过 **Diagnose Android connection** 检查 USB 连接。
 
 **第 2–4 步可能产生真实的 Google Play 费用。** 每一步都须单独确认、核实当前 Play 账号，并找到匹配的优惠。继续引导流程前，请在 Google Play 中核实订阅和续订日期。Linux 结账仅通过模拟测试，真机端到端验证尚未完成。 [Linux 安装、USB 故障排查和验证](docs/LINUX.md).
 
@@ -208,7 +208,7 @@ Windows 命令行用于环境配置和诊断。旧版 Pro 直接付款命令已�
 ## 5. 查看结果与排查问题
 
 - **检测不到 MuMu/ADB：**检查模拟器运行状态、root、ADB 授权及设备连接。
-- **Frida 错误：**查看技术日志，核对 **16.5.9** 及 Android 兼容性。
+- **Frida 错误：**查看技术日志，核对 **16.7.19** 及 Android 兼容性。
 - **没有优惠：**启动 Google One/Play Store，重新执行 **Step 1**。
 - **账户不匹配：**在 Play Store 检查登录账号，不要跳过验证。
 - **已尝试提交结账：**不等于成功续订；重新操作前必须在 Google Play 上确认。

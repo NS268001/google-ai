@@ -128,7 +128,7 @@ class LinuxAdapterTests(unittest.TestCase):
                  patch("macos_runner.sys.platform", "linux"), \
                  patch("macos_runner.locate_adb", return_value="/example/adb"), \
                  patch("device_diagnostics.locate_adb", return_value="/example/adb"), \
-                 patch("macos_runner.metadata.version", return_value="16.5.9"), \
+                 patch("macos_runner.metadata.version", return_value="16.7.19"), \
                  patch("macos_runner.online_serials", return_value=[]), \
                  patch("device_diagnostics._run", return_value=subprocess.CompletedProcess(
                      [], 0, f"List of devices attached\n{suffix}", "")):
@@ -138,7 +138,7 @@ class LinuxAdapterTests(unittest.TestCase):
     def test_ambiguous_device_fails_before_engine(self):
         with patch("macos_runner.sys.platform", "linux"), \
              patch("macos_runner.locate_adb", return_value="/example/adb"), \
-             patch("macos_runner.metadata.version", return_value="16.5.9"), \
+             patch("macos_runner.metadata.version", return_value="16.7.19"), \
              patch("macos_runner.online_serials", return_value=["first", "second"]), \
              patch("macos_runner.auto_select_device", return_value="first") as choose, \
              patch("macos_runner.run_engine") as engine, redirect_stdout(StringIO()):
@@ -150,7 +150,7 @@ class LinuxAdapterTests(unittest.TestCase):
         for sdk in ("36", "37", ""):
             with self.subTest(sdk=sdk), patch("macos_runner.sys.platform", "linux"), \
                  patch("macos_runner.locate_adb", return_value="/example/adb"), \
-                 patch("macos_runner.metadata.version", return_value="16.5.9"), \
+                 patch("macos_runner.metadata.version", return_value="16.7.19"), \
                  patch("macos_runner.online_serials", return_value=["mock-device"]), \
                  patch("device_diagnostics._run", return_value=subprocess.CompletedProcess(
                      [], 0, sdk + "\n", "")) as adb, \
@@ -172,7 +172,7 @@ class LinuxAdapterTests(unittest.TestCase):
     def test_android_15_preflight_can_select_the_single_device(self):
         with patch("macos_runner.sys.platform", "linux"), \
              patch("macos_runner.locate_adb", return_value="/example/adb"), \
-             patch("macos_runner.metadata.version", return_value="16.5.9"), \
+             patch("macos_runner.metadata.version", return_value="16.7.19"), \
              patch("macos_runner.online_serials", return_value=["mock-device"]), \
              patch("device_diagnostics._run", return_value=subprocess.CompletedProcess(
                  [], 0, "35\n", "")):

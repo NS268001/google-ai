@@ -38,7 +38,7 @@ bypass for Mac.
 - A rooted Android device or compatible Android emulator with Google One and
   Google Play Store. MuMuPlayer Pro for Mac is an option on Apple Silicon,
   not Intel. Root and Frida compatibility depend on the actual Android build.
-- The launcher installs pinned Textual and Frida 16.5.9 into the local .venv;
+- The launcher installs pinned Textual and Frida 16.7.19 into the local .venv;
   it does not install Android or configure a Mac emulator automatically.
 
 ## Install from GitHub

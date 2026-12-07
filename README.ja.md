@@ -1,6 +1,6 @@
 # ePlus AI Toolkit — 日本語
 
-<!-- Source README.md git-blob: cb16c14d77e838c5e51795dde76e00beca202acf -->
+<!-- Source README.md git-blob: 12cde012a672fd11649db04f5c112c70ff0f36a1 -->
 
 [English](README.md) · [Tiếng Việt](README.vi.md) · [简体中文](README.zh-CN.md) · **日本語** · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md) · [Bahasa Indonesia](README.id.md) · [Filipino](README.fil.md) · [Русский](README.ru.md)
 
@@ -51,7 +51,7 @@ git pull --ff-only
 | Android 環境 | root と ADB を有効にした端末・エミュレーター。**Windows 版 MuMuPlayer** を使う手順を用意 | root 化した端末・互換エミュレーター。**Mac 版 MuMuPlayer Pro** は Apple Silicon 向けで、Intel Mac には対応していません | root 済み Android を USB 接続し、ADB で 1 台のみ認証 |
 | Android アプリ | 使用するアカウントでログインした Google Play Store と Google One | 接続先の Android に同じアプリが必要 | 端末に Google Play Store と Google One が必要 |
 | ADB | 必要に応じて Android SDK Platform-Tools を検索・ダウンロード | 別途インストール。例：`brew install android-platform-tools`。`adb devices` で接続を確認 | Platform-Tools を別途導入。`PATH` / `ADB_PATH` |
-| Frida | **16.5.9**。Windows 用のセットアップ処理で準備可能 | `.venv` に **16.5.9** を導入。Android 側との互換性を確認 | **16.5.9**。Android 16 以降はブロック |
+| Frida | **16.7.19**。Windows 用のセットアップ処理で準備可能 | `.venv` に **16.7.19** を導入。Android 側との互換性を確認 | **16.7.19**。Android 16 以降はブロック |
 | 起動コマンド | `.\run-all.ps1` | `sh run-macos.sh` または `ePlus-AI-Toolkit.command` | `sh run-linux.sh` |
 
 どちらの OS でも、**使用権限があり、正しく設定された Android 環境**が必要です。macOS 向けのコードには Steps 0–4 が実装されていますが、**実際の Mac / MuMuPlayer での決済動作は検証されていません**。[Windows 向け手順](docs/INSTALLATION.md)と[macOS 向け手順](docs/MACOS-PREVIEW.md)もご覧ください。
@@ -61,7 +61,7 @@ git pull --ff-only
 - **PowerShell 5.1 以降**と **Python 3.10 以降**が動く Windows。
 - 別途インストールした MuMuPlayer。Android インスタンスで root と ADB を有効にしてください。
 - Google Play Store と Google One。特典を確認したい Google アカウントでログインしてください。
-- 接続可能な ADB と、Android に対応した **Frida 16.5.9**。必要に応じてツールが準備を補助しますが、**MuMuPlayer 自体はインストールしません**。
+- 接続可能な ADB と、Android に対応した **Frida 16.7.19**。必要に応じてツールが準備を補助しますが、**MuMuPlayer 自体はインストールしません**。
 
 ### 手順 1 — MuMuPlayer をインストールする
 
@@ -129,13 +129,13 @@ sh run-linux.sh
 
 **`main` ブランチを使用：** Linux 対応がマージされたら、上記のコマンドで `main` を直接取得してください。開発用ブランチや PR ブランチへの切り替えは不要です。
 
-`run-linux.sh` を含むバージョンを使用してください。起動スクリプトはダッシュボードを開き、指定バージョンの Textual と Frida 16.5.9 をローカルの `.venv` にインストールします。Ubuntu で仮想環境を作成できない場合は、`python3-venv` または使用中の Python に対応する venv パッケージをインストールしてください。
+`run-linux.sh` を含むバージョンを使用してください。起動スクリプトはダッシュボードを開き、指定バージョンの Textual と Frida 16.7.19 をローカルの `.venv` にインストールします。Ubuntu で仮想環境を作成できない場合は、`python3-venv` または使用中の Python に対応する venv パッケージをインストールしてください。
 
 - `sh run-linux.sh --check` は Step 0 を実行します。Android、Frida、ネットワークの設定が変わる場合があります。
 - `sh run-linux.sh --list` は Step 1 を実行して特典を一覧表示します。決済は開始しませんが、Android 環境の準備が行われる場合があります。
 - `sh run-linux.sh --step 3` は Step 3 を選択した状態で詳細設定を開きます。`sh run-linux.sh --sequence` は Step 2 からのガイド付き設定を開きます。どちらもステップを自動実行しません。
 
-**Android 16 以降:** 指定バージョンの Frida 16.5.9 は Android 16 に対応していないため、Linux の起動スクリプトは端末のセットアップを開始せずに停止します。USB 接続は **Diagnose Android connection** で確認できます。
+**Android 16 以降:** 指定バージョンの Frida 16.7.19 は Android 16 に対応していないため、Linux の起動スクリプトは端末のセットアップを開始せずに停止します。USB 接続は **Diagnose Android connection** で確認できます。
 
 **Steps 2–4 では、Google Play で実際に請求が発生することがあります。** 各ステップで個別に承認し、現在の Play アカウントと対象のオファーを確認します。次のステップに進む前に、Google Play で登録状況と更新日を確認してください。Linux の決済は模擬テストで検証しており、実機での一連の動作確認は未完了です。 [Linux の設定、USB のトラブル対処と検証](docs/LINUX.md).
 
@@ -208,7 +208,7 @@ Windows の CLI は環境設定と診断に使用します。Pro の旧決済コ
 ## 5. よくある問題と結果
 
 - **MuMu/ADB が見つからない：**エミュレーターの起動、root、ADB 許可、接続を確認。
-- **Frida エラー：**ログと **16.5.9** / Android の互換性を確認。
+- **Frida エラー：**ログと **16.7.19** / Android の互換性を確認。
 - **オファーがない：**Google One / Play Store を起動し、**Step 1** を再実行。
 - **アカウントが異なる：**Play Store のログイン先を確認し、チェックを回避しない。
 - **チェックアウト送信表示：**契約成立とは限りません。再試行前に Google Play で確認。

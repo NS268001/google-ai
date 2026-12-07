@@ -21,7 +21,7 @@ TECHNICAL = (
     "docs/LINUX.md", "Ubuntu x86_64", "ADB_PATH", "python3-venv", "Android 16",
     "sh run-linux.sh --check", "sh run-linux.sh --list",
     "sh run-linux.sh --step 3", "sh run-linux.sh --sequence",
-    "[!CAUTION]", "[!NOTE]", "2–4", "16.5.9",
+    "[!CAUTION]", "[!NOTE]", "2–4", "16.7.19",
 )
 
 class ReadmeSourceParityTests(unittest.TestCase):
