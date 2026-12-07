@@ -57,7 +57,7 @@ if [ ! -x .venv/bin/python ]; then
   python3 -m venv .venv
 fi
 PYTHON=.venv/bin/python
-if [ -z "${SSL_CERT_FILE:-}" ] && [ -r /etc/ssl/cert.pem ] &&
+if [ -z "${SSL_CERT_FILE+x}" ] && [ -r /etc/ssl/cert.pem ] &&
    ! "$PYTHON" -c "import ssl, sys; sys.exit(0 if ssl.get_default_verify_paths().cafile else 1)" >/dev/null 2>&1; then
   export SSL_CERT_FILE=/etc/ssl/cert.pem
 fi

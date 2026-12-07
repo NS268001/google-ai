@@ -3,6 +3,7 @@ import importlib.util
 import io
 import lzma
 import os
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch, MagicMock
@@ -65,7 +66,9 @@ class FridaCompatibilityTests(unittest.TestCase):
             if "chmod 755" in command: return ""
             raise AssertionError(args)
         compressed = lzma.compress(b"test binary; do not execute")
-        with patch.object(mod, "ensure_frida_client"), patch.object(mod, "sh", side_effect=shell), \
+        with tempfile.TemporaryDirectory() as tmp, \
+             patch.object(mod.tempfile, "gettempdir", return_value=tmp), \
+             patch.object(mod, "ensure_frida_client"), patch.object(mod, "sh", side_effect=shell), \
              patch.object(mod.time, "sleep"), patch("urllib.request.urlopen", return_value=io.BytesIO(compressed)):
             mod.ensure_frida_server()
         self.assertTrue(state["pushed"])
@@ -95,7 +98,9 @@ class FridaCompatibilityTests(unittest.TestCase):
             if "chmod 755" in command: return ""
             raise AssertionError(args)
         compressed = lzma.compress(b"test binary; do not execute")
-        with patch.object(mod, "ensure_frida_client"), patch.object(mod, "sh", side_effect=shell), \
+        with tempfile.TemporaryDirectory() as tmp, \
+             patch.object(mod.tempfile, "gettempdir", return_value=tmp), \
+             patch.object(mod, "ensure_frida_client"), patch.object(mod, "sh", side_effect=shell), \
              patch.object(mod.time, "sleep"), patch("urllib.request.urlopen", return_value=io.BytesIO(compressed)):
             mod.ensure_frida_server()
         self.assertTrue(state["pushed"])

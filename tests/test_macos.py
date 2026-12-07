@@ -130,10 +130,60 @@ class MacStageAdapterTests(unittest.TestCase):
         self.assertIn("sh run-macos.sh", src)
         self.assertNotIn("ultra0.py --force", src)
 
+    @unittest.skipIf(os.name == "nt", "POSIX shell launcher test")
     def test_launcher_sets_macos_system_ca_fallback(self):
         src = (Path(__file__).resolve().parents[1] / "run-macos.sh").read_text(encoding="utf-8")
-        self.assertIn("SSL_CERT_FILE=/etc/ssl/cert.pem", src)
-        self.assertIn("get_default_verify_paths().cafile", src)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ca_file = root / "system-cert.pem"
+            ca_file.write_text("# mock ca bundle\n", encoding="utf-8")
+            launcher = root / "run-macos.sh"
+            launcher.write_text(src.replace("/etc/ssl/cert.pem", str(ca_file)), encoding="utf-8")
+            launcher.chmod(0o755)
+
+            mock_bin = root / "bin"
+            mock_bin.mkdir()
+            for name, body in (
+                ("uname", "#!/bin/sh\necho Darwin\n"),
+                ("adb", "#!/bin/sh\nexit 0\n"),
+                ("python3", "#!/bin/sh\nexit 0\n"),
+            ):
+                script = mock_bin / name
+                script.write_text(body, encoding="utf-8")
+                script.chmod(0o755)
+
+            venv_bin = root / ".venv" / "bin"
+            venv_bin.mkdir(parents=True)
+            fake_python = venv_bin / "python"
+            fake_python.write_text(
+                "#!/bin/sh\n"
+                "case \"$*\" in\n"
+                "  *get_default_verify_paths*) exit \"${FAKE_CA_EXIT:-1}\" ;;\n"
+                "  *importlib.metadata*) exit 0 ;;\n"
+                "  *macos_runner.py*)\n"
+                "    if [ -z \"${SSL_CERT_FILE+x}\" ]; then echo UNSET; else printf 'SET:%s\\n' \"$SSL_CERT_FILE\"; fi\n"
+                "    exit 0 ;;\n"
+                "esac\n"
+                "exit 0\n",
+                encoding="utf-8",
+            )
+            fake_python.chmod(0o755)
+
+            def run_launcher(extra_env: dict[str, str], unset_ssl: bool = False) -> str:
+                env = {"PATH": f"{mock_bin}:{os.environ.get('PATH', '/usr/bin:/bin')}"}
+                env.update(extra_env)
+                if unset_ssl:
+                    env.pop("SSL_CERT_FILE", None)
+                proc = subprocess.run(
+                    ["/bin/sh", str(launcher), "--check"],
+                    cwd=root, env=env, capture_output=True, text=True, check=True,
+                )
+                return proc.stdout.strip()
+
+            self.assertEqual(run_launcher({"FAKE_CA_EXIT": "1"}, unset_ssl=True), f"SET:{ca_file}")
+            self.assertEqual(run_launcher({"FAKE_CA_EXIT": "0"}, unset_ssl=True), "UNSET")
+            self.assertEqual(run_launcher({"FAKE_CA_EXIT": "1", "SSL_CERT_FILE": ""}), "SET:")
+            self.assertEqual(run_launcher({"FAKE_CA_EXIT": "1", "SSL_CERT_FILE": "/custom/ca.pem"}), "SET:/custom/ca.pem")
 
 
 class MacTuiTests(unittest.IsolatedAsyncioTestCase):
