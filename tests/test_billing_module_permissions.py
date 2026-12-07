@@ -1,6 +1,9 @@
 """Offline regression tests for billing-module setup and safe failure reporting."""
 import base64
 import io
+import hashlib
+import tempfile
+import zipfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -40,6 +43,51 @@ class BillingModulePermissionTests(unittest.TestCase):
              patch.object(ultra0, "MODULE_B64", base64.b64encode(b"test").decode()):
             ultra0.ensure_module_apk()
         return calls
+
+    def test_explicit_module_integrity(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "module.apk"
+            with zipfile.ZipFile(source, "w") as archive:
+                archive.writestr("classes.dex", b"test")
+            digest = hashlib.sha256(source.read_bytes()).hexdigest()
+            for state, remote_hash, expected_push, failure in (
+                ("present", digest, False, False),
+                ("present", "0" * 64, False, True),
+                ("missing", digest, True, False),
+                ("missing", "0" * 64, True, True),
+                ("present", "", False, True),
+            ):
+                with self.subTest(state=state, remote_hash=remote_hash):
+                    calls = []
+
+                    def shell(*args, **kwargs):
+                        command = " ".join(str(arg) for arg in args)
+                        calls.append(command)
+                        if command.startswith("shell if [ -L "):
+                            return state
+                        if "sha256sum" in command:
+                            return f"{remote_hash}  /data/local/tmp/test.apk" if remote_hash else ""
+                        if "chmod 644" in command:
+                            return "ok"
+                        return ""
+
+                    with patch.object(ultra0, "sh", side_effect=shell):
+                        if failure:
+                            with self.assertRaisesRegex(RuntimeError, "Billing module setup failed"):
+                                ultra0.ensure_module_apk(source, "/data/local/tmp/test.apk")
+                        else:
+                            ultra0.ensure_module_apk(source, "/data/local/tmp/test.apk")
+                    self.assertEqual(expected_push, any(c.startswith("push ") for c in calls))
+                    self.assertEqual(not failure, any("chmod 644" in c for c in calls))
+
+    def test_invalid_explicit_module_stops_before_push(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "invalid.apk"
+            source.write_bytes(b"not a zip archive")
+            with patch.object(ultra0, "sh", return_value="missing") as shell:
+                with self.assertRaisesRegex(RuntimeError, "Billing module setup failed"):
+                    ultra0.ensure_module_apk(source, "/data/local/tmp/test.apk")
+                self.assertFalse(any(call.args[0] == "push" for call in shell.call_args_list))
 
     def test_existing_module_is_normalized(self):
         calls = self._run()
