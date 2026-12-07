@@ -1,6 +1,6 @@
 # ePlus AI Toolkit — 简体中文
 
-<!-- Source README.md git-blob: 9b187dc0004800a081d742991759567a6a0e8dcf -->
+<!-- Source README.md git-blob: 396c9fde02a1ed79dff0af29ae023d6a4aba97f0 -->
 
 [English](README.md) · [Tiếng Việt](README.vi.md) · **简体中文** · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md) · [Bahasa Indonesia](README.id.md) · [Filipino](README.fil.md) · [Русский](README.ru.md)
 
@@ -16,7 +16,9 @@
 > **非官方工具，可能产生实际费用。** 界面的 Step 2–4 会打开 Google Play 结账页面，由用户手动确认。旧版 Pro CLI 的 Step 2–5 在完成收银台校验后可能自动点击 **Subscribe**。请在 Google Play 核对账号、今日应付金额、续费价格和日期。优惠列表或结账消息本身无法确认订阅已生效。
 
 > [!NOTE]
-> **初始总费用——含税可能低至 US$3.08。** 据项目维护者报告，如果后续订阅变更不产生额外费用，整个流程的初始支出可能仅为 **US$3.08**。初始 **30 GB + Gmail Professional Add-on** 订阅凭证显示：每月 US$0.89 + US$2.00，另加 US$0.14 州销售税和 US$0.05 地方销售税，初始套餐合计 **US$3.08/月**。这是真实订阅费用，而非银行卡验证预授权或 Google AI Ultra 的续费价格。凭证仅记录初始套餐，不能证明后续变更的费用或结果。税费、资格、额外收费及续费价格可能不同。确认前请核对每次 Google Play 结账页面。不保证持续访问或退款。
+> **Ultra 结账显示价格（2026 年 12 月 7 日）。** Google Play 显示 **Google AI Ultra (20 TB)：US$99.99 + 税** 和 **Google AI Ultra (30 TB)：US$199.99 + 税**。结账标题是 **Google AI Pro (5 TB) + add-ons**；5 TB 是 Pro 的容量，并非 Ultra。以上是当日应付金额示例，不是银行卡验证预授权，也不是保证价格。仅使用符合资格的优惠，并确保能够承担全额费用及续费后再继续。截图仅证明已打开结账页面，并不证明付款完成、退款或激活。Ultra 免费使用一个月尚未验证，也不作保证。
+>
+> **仅适用于旧 Plan A 的初始套餐——含税 US$3.08。** 初始 **30 GB + Gmail Professional Add-on** 订阅凭证显示：每月 US$0.89 + US$2.00，另加 US$0.14 州销售税和 US$0.05 地方销售税，初始套餐合计 **US$3.08/月**。这是真实订阅费用，而非银行卡验证预授权或 Google AI Ultra 的续费价格。凭证仅记录初始套餐，不能证明后续变更的费用或结果。税费、资格、额外收费及续费价格可能不同。确认前请核对每次 Google Play 结账页面。不保证持续访问或退款。
 
 ## 免责声明
 
@@ -158,7 +160,7 @@ sh run-linux.sh
 |---|---|---|
 | 界面标签页 | **Ultra**：默认一次性组合（`30 TB` `g1.ai.pro` 或 `20 TB` `g1.20tb.v2`），另有 **Legacy steps  +**（CLI/历史为 Step 2–4） | **Pro**：一步，**Run this step** |
 | 功能 | 一次性组合将 `$0` Pro 试用与所选付费 Ultra 放在同一结账；**Legacy steps  +** 从 **30 GB + Gmail Add-on** 开始，换为 **Ultra** 再移除 **30 GB** | 扫描 Pro 试用优惠信息并显示选择界面 |
-| 所需资金 | 真实的订阅费用。一次性组合会按当地月价计费；文档记载的 Plan A 初始组合为 US$3.08，详见本 README 开头 | 价格和银行卡验证要求由 Google 决定，请查看官方结账页面 |
+| 所需资金 | 显示价格示例：20 TB 为 US$99.99 + 税，30 TB 为 US$199.99 + 税；实际费用与续费条款以 Google Play 为准。US$3.08 仅适用于旧 Plan A 初始套餐。 | 价格和银行卡验证要求由 Google 决定，请查看官方结账页面 |
 | 结账之前 | 每次打开结账都需要单独确认（列出项目、价格和警告） | 显示优惠以及 Continue 和 Cancel；Android 上的 Google One 和 Google Pay 可能被关闭 |
 | 最终确认 | 由你在 Google Play 中确认 | Continue 请求在 Android 上打开结账；确认前请检查实际条款。工具不会自动确认订阅 |
 | 账号 | 读取当前激活的 Play 账号；Plan A 第 3–4 步需要匹配的已有购买记录 | 资格由 Google 决定 |
