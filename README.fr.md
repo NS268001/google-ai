@@ -1,6 +1,6 @@
 # ePlus AI Toolkit — Français
 
-<!-- Source README.md git-blob: 9b187dc0004800a081d742991759567a6a0e8dcf -->
+<!-- Source README.md git-blob: 396c9fde02a1ed79dff0af29ae023d6a4aba97f0 -->
 
 [English](README.md) · [Tiếng Việt](README.vi.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · **Français** · [Bahasa Indonesia](README.id.md) · [Filipino](README.fil.md) · [Русский](README.ru.md)
 
@@ -18,7 +18,9 @@
 > **Projet non officiel. Des frais peuvent s’appliquer.** Les étapes 2 à 4 du tableau de bord ouvrent la page de paiement Google Play pour une confirmation manuelle. L’ancienne interface Pro en ligne de commande (étapes 2–5) peut appuyer automatiquement sur **Subscribe** après ses vérifications. Contrôlez le compte, le montant dû aujourd’hui, le prix et la date de renouvellement dans Google Play. Une offre affichée ou un message de paiement ne suffit pas à confirmer un abonnement.
 
 > [!NOTE]
-> **Coût initial total — potentiellement limité à US$3.08 (taxes comprises).** Selon le responsable du projet, le coût initial de l’ensemble de la procédure pourrait être de seulement **US$3.08** si les modifications ultérieures n’entraînent aucuns frais supplémentaires. Le justificatif de l’abonnement initial **30 Go + Gmail Professional Add-on** indique US$0.89/mois + US$2.00/mois, auxquels s’ajoutent US$0.14 de taxe d’État et US$0.05 de taxe locale, soit **US$3.08/mois** pour cette formule initiale. Il s’agit de frais d’abonnement réels, et non d’une préautorisation ou du tarif de renouvellement de Google AI Ultra. Le justificatif concerne uniquement la formule initiale et ne prouve ni le coût ni le résultat des modifications suivantes. Les taxes, l’éligibilité, les frais supplémentaires et le tarif de renouvellement peuvent varier. Vérifiez chaque écran de paiement Google Play avant de confirmer. L’accès continu et les remboursements ne sont pas garantis.
+> **Prix Ultra observés (7 décembre 2026).** Google Play affichait **US$99.99 + taxes pour Google AI Ultra (20 TB)** et **US$199.99 + taxes pour Google AI Ultra (30 TB)**. Le titre était **Google AI Pro (5 TB) + add-ons** ; les 5 TB concernent Pro, pas Ultra. Il s'agit d'exemples de montants dus aujourd'hui, non d'une préautorisation ou d'un prix garanti. Utilisez uniquement les offres auxquelles vous êtes éligible et continuez seulement si vous pouvez assumer le montant intégral et le renouvellement. Les captures montrent l'ouverture du paiement, pas un paiement effectué, un remboursement ou une activation. Un mois gratuit d'Ultra n'est ni vérifié ni garanti.
+>
+> **Lot initial du Plan A ancien uniquement — US$3.08 (taxes comprises).** Le justificatif de l’abonnement initial **30 Go + Gmail Professional Add-on** indique US$0.89/mois + US$2.00/mois, auxquels s’ajoutent US$0.14 de taxe d’État et US$0.05 de taxe locale, soit **US$3.08/mois** pour cette formule initiale. Il s’agit de frais d’abonnement réels, et non d’une préautorisation ou du tarif de renouvellement de Google AI Ultra. Le justificatif concerne uniquement la formule initiale et ne prouve ni le coût ni le résultat des modifications suivantes. Les taxes, l’éligibilité, les frais supplémentaires et le tarif de renouvellement peuvent varier. Vérifiez chaque écran de paiement Google Play avant de confirmer. L’accès continu et les remboursements ne sont pas garantis.
 
 ## Avertissement et responsabilité
 
@@ -160,7 +162,7 @@ L’état passe de **Ready** à **Scanning**, puis à **Review**. Continue deman
 |---|---|---|
 | Onglet du tableau de bord | **Ultra** : lot par défaut en une étape (`30 TB` `g1.ai.pro` ou `20 TB` `g1.20tb.v2`), plus **Legacy steps  +** (étapes 2–4 dans la CLI/historique) | **Pro** : une étape, **Run this step** |
 | Fonction | Regroupe les essais Pro à `$0` puis l’offre payante Ultra choisie en dernier ; **Legacy steps  +** part de **30 GB + Gmail Add-on**, remplace Gmail Add-on par **Ultra**, puis retire **30 GB** | Consulte les informations des offres Pro et affiche les contrôles de sélection |
-| Somme nécessaire | Un vrai paiement d’abonnement. Le flux direct facture le tarif mensuel local Ultra du jour ; le lot initial Plan A documenté est de US$3.08, comme indiqué en haut de ce README | Google détermine le prix et les exigences de vérification de la carte ; consultez le paiement officiel |
+| Somme nécessaire | Prix observés : US$99.99 + taxes (20 TB) ou US$199.99 + taxes (30 TB) ; le total et le renouvellement dépendent de Google Play. US$3.08 concerne uniquement le lot initial du Plan A ancien. | Google détermine le prix et les exigences de vérification de la carte ; consultez le paiement officiel |
 | Avant le paiement | Approbation distincte (articles, montants et avertissements) pour chaque paiement | Affiche les offres observées avec Continue et Cancel ; Google One et Google Pay peuvent être fermés sur Android |
 | Confirmation finale | Vous confirmez dans Google Play | Continue demande l’ouverture du paiement sur Android ; vérifiez les conditions réelles avant de confirmer. L’outil ne confirme pas automatiquement un abonnement |
 | Compte | Lit le compte Play actif ; les étapes 3–4 du Plan A nécessitent un achat correspondant préalable | Google détermine l’éligibilité |
