@@ -4,7 +4,7 @@
 
 The Linux launcher targets Ubuntu x86_64 and exposes Steps 0–5 through the shared Textual dashboard. Use a rooted Android test device you control. If you only need to check the USB connection, use **Diagnose Android connection** in the dashboard.
 
-**Android 16 and later.** The Linux launcher blocks all stages before device setup when the Android SDK is 36 or higher, or if it cannot read the SDK version. The toolkit pins Frida 16.5.9. Frida first announced Android 16 support in 17.1.4. The USB connection diagnostic remains available. [Frida 17.1.4 release notes](https://frida.re/news/2025/06/10/frida-17-1-4-released/).
+**Android 16 and later.** The Linux launcher blocks all stages before device setup when the Android SDK is 36 or higher, or if it cannot read the SDK version. The toolkit pins Frida 16.7.19. Frida first announced Android 16 support in 17.1.4. The USB connection diagnostic remains available. [Frida 17.1.4 release notes](https://frida.re/news/2025/06/10/frida-17-1-4-released/).
 
 The engine used by Steps 0 and 1 can request an ADB daemon restart for root, deploy or restart the Android Frida server, copy a billing module, clear the Android global HTTP proxy, and force-stop supported VPN apps.
 
@@ -21,7 +21,7 @@ The engine used by Steps 0 and 1 can request an ADB daemon restart for root, dep
    sh run-linux.sh
    ```
 
-The launcher installs pinned Textual and Frida 16.5.9 into a local `.venv`. It opens the dashboard without starting a stage.
+The launcher installs pinned Textual and Frida 16.7.19 into a local `.venv`. It opens the dashboard without starting a stage.
 
 | Command | Behavior |
 | --- | --- |
@@ -41,7 +41,7 @@ The launcher installs pinned Textual and Frida 16.5.9 into a local `.venv`. It o
 | No device or USB permissions error | Reconnect with a data cable, check USB debugging, and verify Ubuntu's Android USB device rules and access for your user. |
 | Multiple devices | Disconnect extra devices and retry. |
 | Virtual environment error | Install `python3-venv` or its version-specific equivalent and check that the checkout is writable. If an existing `.venv` belongs to another host or is unusable, move it aside and rerun the launcher. |
-| Frida or Android stage failure | Check the dashboard's technical details and device state. Confirm compatibility of Frida 16.5.9 with the Android build before repeating a stage. |
+| Frida or Android stage failure | Check the dashboard's technical details and device state. Confirm compatibility of Frida 16.7.19 with the Android build before repeating a stage. |
 | Offer or account check fails | Open Google One and Google Play on Android and check the selected profile. If the device became unstable, stop testing and review the Android/Frida setup before proceeding. |
 
 ## Terminal preview

@@ -30,7 +30,7 @@ Ce projet est **indépendant, sans affiliation, parrainage ni approbation offici
 - **Windows**, PowerShell **5.1+** et Python **3.10+**.
 - **Installer MuMuPlayer séparément**, lancer Android avec root et débogage ADB activés.
 - Installer **Google Play Store** et **Google One** dans Android, puis se connecter au compte voulu.
-- L'outil peut détecter/télécharger **Android SDK Platform-Tools (ADB)** et préparer **Frida 16.5.9** si nécessaire, mais **ne télécharge et n'installe pas MuMuPlayer**. La compatibilité de Frida dépend de la version d'Android.
+- L'outil peut détecter/télécharger **Android SDK Platform-Tools (ADB)** et préparer **Frida 16.7.19** si nécessaire, mais **ne télécharge et n'installe pas MuMuPlayer**. La compatibilité de Frida dépend de la version d'Android.
 
 **Téléchargement officiel de MuMuPlayer :** [mumuplayer.com/download](https://www.mumuplayer.com/download/) (choisir Windows). Évitez les sites non officiels. Consultez le [Wiki d'installation](https://github.com/hoangsvit/google-ai/wiki/Install).
 
@@ -160,7 +160,7 @@ Utilisez uniquement un identifiant de périphérique réellement affiché par AD
 ## 5. Dépannage et résultats
 
 - **MuMu/ADB introuvable :** vérifiez l'émulateur, root, l'autorisation ADB et l'état du périphérique.
-- **Erreur Frida :** vérifiez les journaux, la version **16.5.9** et la compatibilité Android.
+- **Erreur Frida :** vérifiez les journaux, la version **16.7.19** et la compatibilité Android.
 - **Aucune offre :** ouvrez Google One/Play Store et relancez **Step 1**.
 - **Mauvais compte :** vérifiez le profil Google Play sans contourner le contrôle.
 - **Paiement demandé :** ne signifie pas que l'abonnement a été activé ou prolongé ; vérifiez Google Play avant de réessayer.

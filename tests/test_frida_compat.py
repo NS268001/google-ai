@@ -15,7 +15,7 @@ spec.loader.exec_module(mod)
 
 class FridaCompatibilityTests(unittest.TestCase):
     def test_pinned_host_is_not_reinstalled(self):
-        with patch("importlib.metadata.version", return_value="16.5.9"), patch.object(mod.subprocess, "run") as run:
+        with patch("importlib.metadata.version", return_value="16.7.19"), patch.object(mod.subprocess, "run") as run:
             mod.ensure_frida_client()
             run.assert_not_called()
 
@@ -40,7 +40,7 @@ class FridaCompatibilityTests(unittest.TestCase):
     def test_matching_server_is_kept(self):
         def shell(*args, **kwargs):
             if "pidof frida-server" in args[-1]: return "4123"
-            if "--version" in args[-1]: return "16.5.9"
+            if "--version" in args[-1]: return "16.7.19"
             raise AssertionError(args)
         with patch.object(mod, "ensure_frida_client"), patch.object(mod, "sh", side_effect=shell) as adb:
             mod.ensure_frida_server()
@@ -58,7 +58,7 @@ class FridaCompatibilityTests(unittest.TestCase):
             if "kill 4123" in command: state["pid"] = ""; return ""
             if args[0] == "push":
                 state["pushed"] = True
-                state["version"] = "16.5.9"
+                state["version"] = "16.7.19"
                 return ""
             if "shell id" in command: return "uid=0(root)"
             if "nohup " in command: state["pid"] = "8200"; return ""

@@ -57,8 +57,8 @@ if [ ! -x .venv/bin/python ]; then
   python3 -m venv .venv
 fi
 PYTHON=.venv/bin/python
-if ! "$PYTHON" -c "import importlib.metadata as m; import textual, frida; assert m.version('frida') == '16.5.9'" >/dev/null 2>&1; then
-  "$PYTHON" -m pip install --disable-pip-version-check -r requirements-tui.txt "frida==16.5.9"
+if ! "$PYTHON" -c "import importlib.metadata as m; import textual, frida; assert m.version('frida') == '16.7.19'" >/dev/null 2>&1; then
+  "$PYTHON" -m pip install --disable-pip-version-check -r requirements-tui.txt "frida==16.7.19"
 fi
 export PYTHONIOENCODING=utf-8:backslashreplace
 export PYTHONUTF8=1

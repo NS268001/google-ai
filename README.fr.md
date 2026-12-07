@@ -1,6 +1,6 @@
 # ePlus AI Toolkit — Français
 
-<!-- Source README.md git-blob: cb16c14d77e838c5e51795dde76e00beca202acf -->
+<!-- Source README.md git-blob: 12cde012a672fd11649db04f5c112c70ff0f36a1 -->
 
 [English](README.md) · [Tiếng Việt](README.vi.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · **Français** · [Bahasa Indonesia](README.id.md) · [Filipino](README.fil.md) · [Русский](README.ru.md)
 
@@ -51,7 +51,7 @@ Ce projet est **indépendant, sans affiliation, parrainage ni approbation offici
 | Android | Appareil ou émulateur rooté avec ADB ; la procédure Windows prend en charge **MuMuPlayer** | Android rooté ou émulateur compatible ; **MuMuPlayer Pro pour Mac** est une option Apple Silicon, pas Intel | Téléphone Android rooté par USB, un seul appareil ADB autorisé |
 | Applications | Google Play Store et Google One, connectés au compte à vérifier | Ces mêmes applications sur l'appareil Android choisi | Google Play Store et Google One sur le téléphone |
 | ADB | L'outil peut localiser ou télécharger Android SDK Platform-Tools | Installation séparée, par exemple `brew install android-platform-tools` ; vérification avec `adb devices` | Platform-Tools séparément ; `PATH` ou `ADB_PATH` |
-| Frida | **16.5.9**, préparée si nécessaire sous Windows | **16.5.9** dans `.venv` ; compatibilité Android à vérifier | **16.5.9**, Android 16+ bloqué |
+| Frida | **16.7.19**, préparée si nécessaire sous Windows | **16.7.19** dans `.venv` ; compatibilité Android à vérifier | **16.7.19**, Android 16+ bloqué |
 | Démarrage | `.\run-all.ps1` | `sh run-macos.sh` ou `ePlus-AI-Toolkit.command` | `sh run-linux.sh` |
 
 Les deux systèmes nécessitent un environnement Android correctement configuré et auquel vous avez le droit d'accéder. Le code macOS couvre les étapes 0–4, mais **aucun paiement réel sur Mac/MuMu n'a encore été validé**. Consultez les guides [Windows](docs/INSTALLATION.md) et [macOS](docs/MACOS-PREVIEW.md).
@@ -61,7 +61,7 @@ Les deux systèmes nécessitent un environnement Android correctement configuré
 - Windows avec **PowerShell 5.1+** et **Python 3.10+**.
 - MuMuPlayer installé séparément, avec root et débogage ADB activés.
 - Google Play Store et Google One installés sur Android et connectés au compte concerné.
-- Une liaison ADB et une installation compatible de **Frida 16.5.9**. Le programme peut préparer ces outils, mais **il n'installe pas MuMuPlayer**.
+- Une liaison ADB et une installation compatible de **Frida 16.7.19**. Le programme peut préparer ces outils, mais **il n'installe pas MuMuPlayer**.
 
 ### Étape 1 — Installer MuMuPlayer
 
@@ -129,13 +129,13 @@ sh run-linux.sh
 
 **Utilisez la branche `main` :** Après l'intégration Linux, clonez directement `main` avec la commande ci-dessus. Il n'est pas nécessaire de passer à une branche de développement ou de PR.
 
-Utilisez une version qui contient `run-linux.sh`. Le script ouvre l’interface et installe les versions fixées de Textual et de Frida 16.5.9 dans un environnement local `.venv`. Si Ubuntu ne parvient pas à créer cet environnement, installez `python3-venv` ou le paquet venv correspondant à votre version de Python.
+Utilisez une version qui contient `run-linux.sh`. Le script ouvre l’interface et installe les versions fixées de Textual et de Frida 16.7.19 dans un environnement local `.venv`. Si Ubuntu ne parvient pas à créer cet environnement, installez `python3-venv` ou le paquet venv correspondant à votre version de Python.
 
 - `sh run-linux.sh --check` exécute l’étape 0 et peut modifier les réglages d’Android, de Frida ou du réseau.
 - `sh run-linux.sh --list` exécute l’étape 1 pour afficher les offres sans lancer de paiement. Cette commande peut aussi préparer l’environnement Android.
 - `sh run-linux.sh --step 3` ouvre les commandes avancées avec l’étape 3 sélectionnée. `sh run-linux.sh --sequence` ouvre le mode guidé à partir de l’étape 2. Aucune des deux commandes ne lance d’étape automatiquement.
 
-**Android 16 et versions ultérieures.** Le script Linux s’arrête avant de configurer l’appareil, car Frida 16.5.9 est antérieur à la prise en charge d’Android 16. **Diagnose Android connection** permet toujours de vérifier la connexion USB.
+**Android 16 et versions ultérieures.** Le script Linux s’arrête avant de configurer l’appareil, car Frida 16.7.19 est antérieur à la prise en charge d’Android 16. **Diagnose Android connection** permet toujours de vérifier la connexion USB.
 
 **Les étapes 2–4 peuvent entraîner de vrais prélèvements sur Google Play.** Pour chacune, il faut une confirmation distincte, vérifier le compte Play actif et trouver l’offre correspondante. Avant de poursuivre, vérifiez l’abonnement et la date de renouvellement dans Google Play. Les paiements sous Linux sont testés par simulation. La validation complète sur un appareil réel reste à faire. [Installation sous Linux, dépannage USB et vérification](docs/LINUX.md).
 
@@ -208,7 +208,7 @@ La CLI Windows sert à la configuration et au diagnostic. Les commandes de paiem
 ## 5. Résultats et résolution des problèmes
 
 - **MuMu/ADB introuvable :** vérifiez l'émulateur, root, l'autorisation ADB et l'état du périphérique.
-- **Erreur Frida :** vérifiez les journaux, la version **16.5.9** et la compatibilité Android.
+- **Erreur Frida :** vérifiez les journaux, la version **16.7.19** et la compatibilité Android.
 - **Aucune offre :** ouvrez Google One/Play Store et relancez **Step 1**.
 - **Mauvais compte :** vérifiez le profil Google Play sans contourner le contrôle.
 - **Paiement demandé :** ne signifie pas que l'abonnement a été activé ou prolongé ; vérifiez Google Play avant de réessayer.

@@ -13,7 +13,7 @@ This guide describes the maintained **Python + ADB + Frida** workflow. The Playw
 - Windows with MuMu, or another Android emulator/device that supports debugging, root and a compatible Frida server.
 - Python 3.10+; Android SDK platform-tools or a working ADB path.
 - Google Play Store and Google One installed and usable on the Android device.
-- Frida 16.5.9 is pinned by this repository's current implementation, not guaranteed compatible with every Android/ART build.
+- Frida 16.7.19 is pinned by this repository's current implementation, not guaranteed compatible with every Android/ART build.
 - Account signed into Google Play Store; check the active profile carefully.
 
 The original helper `setup_env.py` can install Frida and ADB and attempt to connect emulator endpoints. Review its source first: setup and runtime checks may install/replace dependencies or change Android proxy/network settings.

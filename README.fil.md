@@ -1,6 +1,6 @@
 # ePlus AI Toolkit — Filipino
 
-<!-- Source README.md git-blob: cb16c14d77e838c5e51795dde76e00beca202acf -->
+<!-- Source README.md git-blob: 12cde012a672fd11649db04f5c112c70ff0f36a1 -->
 
 [English](README.md) · [Tiếng Việt](README.vi.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md) · [Bahasa Indonesia](README.id.md) · **Filipino** · [Русский](README.ru.md)
 
@@ -53,7 +53,7 @@ Piliin ang gabay para sa iyong operating system. PowerShell sa Windows; Terminal
 | Android | Rooted, may ADB; MuMuPlayer para sa Windows | Rooted device/emulator; MuMuPlayer Pro for Mac sa Apple Silicon, hindi Intel | Rooted USB phone, isang awtorisadong ADB connection |
 | Apps | Google Play Store at Google One, naka-sign in sa tamang account | Pareho | Parehong apps sa phone |
 | ADB / Platform-Tools | Kayang hanapin/i-download ng launcher | I-install nang hiwalay: `brew install android-platform-tools`; `adb devices` | Hiwalay na install; PATH o ADB_PATH |
-| Frida | 16.5.9, inihahanda kung kailangan | 16.5.9 sa lokal na .venv; suriin ang Android compatibility | 16.5.9; naka-block ang Android 16+ |
+| Frida | 16.7.19, inihahanda kung kailangan | 16.7.19 sa lokal na .venv; suriin ang Android compatibility | 16.7.19; naka-block ang Android 16+ |
 | Simula | `.\run-all.ps1` | `sh run-macos.sh` o `ePlus-AI-Toolkit.command` | `sh run-linux.sh` |
 
 Kailangan sa tatlong platform ang maayos at awtorisadong Android environment. Steps 0–4 ang nasa dashboard. Hindi pa napatunayan ang aktuwal na checkout sa Mac/MuMu at end-to-end test ng rooted Linux device. [Windows](docs/INSTALLATION.md), [macOS](docs/MACOS-PREVIEW.md), [Linux](docs/LINUX.md).
@@ -64,7 +64,7 @@ Kailangan sa tatlong platform ang maayos at awtorisadong Android environment. St
 - Hiwalay na naka-install na MuMuPlayer; Android instance na nagpapahintulot ng root at ADB.
 - Google Play Store at Google One na naka-sign in sa account na gagamitin.
 - ADB connection; mahahanap o mada-download ng toolkit ang Android SDK Platform-Tools, ngunit hindi nito ini-install ang emulator.
-- Compatible na Frida 16.5.9 sa host at device; depende sa emulator at Android version.
+- Compatible na Frida 16.7.19 sa host at device; depende sa emulator at Android version.
 
 ### Step 1 — I-install ang MuMuPlayer
 
@@ -107,7 +107,7 @@ adb devices
 sh run-macos.sh
 ```
 
-Inihahanda ng launcher ang Textual at Frida 16.5.9 sa lokal na .venv. Opsyon: `sh run-macos.sh --check` (maaaring magbago ng settings), `sh run-macos.sh --list` (alok lamang), `sh run-macos.sh --step 2` (pipili ng Step 2, hindi awtomatikong magbabayad). Ang ePlus-AI-Toolkit.command ay Terminal launcher mula sa Finder, hindi signed/notarized .app. Kailangan ng tahasang kumpirmasyon para sa Steps 2–4. Hindi pa napatunayan ang aktuwal na checkout at activation. [Buong gabay](docs/MACOS-PREVIEW.md).
+Inihahanda ng launcher ang Textual at Frida 16.7.19 sa lokal na .venv. Opsyon: `sh run-macos.sh --check` (maaaring magbago ng settings), `sh run-macos.sh --list` (alok lamang), `sh run-macos.sh --step 2` (pipili ng Step 2, hindi awtomatikong magbabayad). Ang ePlus-AI-Toolkit.command ay Terminal launcher mula sa Finder, hindi signed/notarized .app. Kailangan ng tahasang kumpirmasyon para sa Steps 2–4. Hindi pa napatunayan ang aktuwal na checkout at activation. [Buong gabay](docs/MACOS-PREVIEW.md).
 
 ## Linux — I-install at patakbuhin
 
@@ -120,13 +120,13 @@ cd google-ai
 sh run-linux.sh
 ```
 
-Main ang stable branch. Inihahanda ang Textual at Frida 16.5.9 sa lokal na .venv. Kung hindi ito malikha, i-install ang python3-venv o katumbas para sa iyong Python.
+Main ang stable branch. Inihahanda ang Textual at Frida 16.7.19 sa lokal na .venv. Kung hindi ito malikha, i-install ang python3-venv o katumbas para sa iyong Python.
 
 - `sh run-linux.sh --check`: Step 0, maaaring baguhin ang Android, Frida o network.
 - `sh run-linux.sh --list`: Step 1, listahan ng alok nang walang checkout; maaaring maghanda ng Android.
 - `sh run-linux.sh --step 3` pipili sa Step 3; `sh run-linux.sh --sequence` bubukas ng guided controls mula Step 2. Hindi awtomatikong tumatakbo ang step.
 
-Sa Android 16 pataas, humihinto ang Linux launcher bago device setup dahil mas luma ang Frida 16.5.9. Available pa rin ang Diagnose Android connection. Posibleng maningil ang Steps 2–4; kailangan ng hiwalay na approval, verified Play account at tugmang alok. Suriin ang subscription at renewal bago magpatuloy. Mock tests lamang ang checkout; hindi pa tapos ang real-device validation. [Linux guide](docs/LINUX.md).
+Sa Android 16 pataas, humihinto ang Linux launcher bago device setup dahil mas luma ang Frida 16.7.19. Available pa rin ang Diagnose Android connection. Posibleng maningil ang Steps 2–4; kailangan ng hiwalay na approval, verified Play account at tugmang alok. Suriin ang subscription at renewal bago magpatuloy. Mock tests lamang ang checkout; hindi pa tapos ang real-device validation. [Linux guide](docs/LINUX.md).
 
 ## 3. Piliin ang plan — Ultra o Pro
 
@@ -203,7 +203,7 @@ Para sa setup at diagnostics ang Windows CLI. Inalis na ang mga lumang command p
 | Problema | Suriin |
 | --- | --- |
 | Hindi makita ang MuMu/ADB | Hiwalay na install/start, root/ADB, tamang instance at authorization |
-| Bigo ang Frida | Debug; compatible dapat ang 16.5.9 sa host/device |
+| Bigo ang Frida | Debug; compatible dapat ang 16.7.19 sa host/device |
 | Walang offer / offer_query_failed | Buksan ang Google One at Play sa target Android, ulitin Step 1 |
 | Mali/hindi verified na account | Tingnan ang aktibong Play profile; huwag laktawan ang verification |
 | Checkout submitted | Sinubukang isumite; hindi verified ang subscription |

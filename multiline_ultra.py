@@ -688,12 +688,12 @@ class FridaBridge:
         self.expected_device = expected_device
 
     def __enter__(self):
-        import frida
         import plan_a_device as device
 
         self.device = device
         if self.expected_account or self.expected_device:
             return self._open_verified_device()
+        import frida
         device.ADB = device.find_adb()
         device.pick_device()
         device.ensure_root()
@@ -744,6 +744,11 @@ class FridaBridge:
         if active.casefold() != self.expected_account.casefold():
             print("EPLUS_ISSUE:account_mismatch", flush=True)
             raise StateError("Play Store is using a different account than the one selected.")
+        from ultra_checkout import _ensure_pinned_frida
+        try:
+            _ensure_pinned_frida()
+        except RuntimeError as exc:
+            raise StateError(str(exc)) from None
         ultra0.ensure_frida_server()
         ultra0.ensure_module_apk(self.billing_module_source, self.billing_module)
         pid = ultra0.launch_app()

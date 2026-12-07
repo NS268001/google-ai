@@ -1,6 +1,6 @@
 # ePlus AI Toolkit — Tiếng Việt
 
-<!-- Source README.md git-blob: cb16c14d77e838c5e51795dde76e00beca202acf -->
+<!-- Source README.md git-blob: 12cde012a672fd11649db04f5c112c70ff0f36a1 -->
 
 [English](README.md) · **Tiếng Việt** · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md) · [Bahasa Indonesia](README.id.md) · [Filipino](README.fil.md) · [Русский](README.ru.md)
 
@@ -51,7 +51,7 @@ ePlus AI Toolkit là dự án độc lập, **không thuộc và không được
 | Android | Thiết bị hoặc máy ảo đã bật root và ADB; hướng dẫn của dự án hỗ trợ **MuMuPlayer cho Windows** | Thiết bị Android có root hoặc máy ảo tương thích; **MuMuPlayer Pro cho Mac** chỉ phù hợp với Apple Silicon, không hỗ trợ Intel Mac | Điện thoại Android đã root qua USB, một kết nối ADB được cấp quyền |
 | Ứng dụng Android | Google Play Store và Google One, đã đăng nhập đúng tài khoản | Tương tự trên thiết bị Android bạn sử dụng | Google Play Store và Google One trên điện thoại |
 | ADB | Công cụ có thể tìm hoặc tải Android SDK Platform-Tools | Cần cài riêng, chẳng hạn `brew install android-platform-tools`; kiểm tra bằng `adb devices` | Cài Platform-Tools riêng; dùng `PATH` hoặc `ADB_PATH` |
-| Frida | **16.5.9**; trình thiết lập Windows có thể chuẩn bị khi cần | **16.5.9** trong `.venv`; vẫn phải kiểm tra khả năng tương thích với Android | **16.5.9**, chặn Android 16+ |
+| Frida | **16.7.19**; trình thiết lập Windows có thể chuẩn bị khi cần | **16.7.19** trong `.venv`; vẫn phải kiểm tra khả năng tương thích với Android | **16.7.19**, chặn Android 16+ |
 | Lệnh khởi chạy | `.\run-all.ps1` | `sh run-macos.sh` hoặc `ePlus-AI-Toolkit.command` | `sh run-linux.sh` |
 
 Dù dùng Windows hay macOS, bạn vẫn cần một môi trường Android đã thiết lập đúng và có quyền truy cập. Mã nguồn hỗ trợ các bước 0–4 trên macOS, nhưng **chưa xác minh được quy trình thanh toán trên Mac/MuMu thực tế**. Xem hướng dẫn riêng cho [Windows](docs/INSTALLATION.md) và [macOS](docs/MACOS-PREVIEW.md).
@@ -61,7 +61,7 @@ Dù dùng Windows hay macOS, bạn vẫn cần một môi trường Android đã
 - Cài Windows, PowerShell **5.1 trở lên** và Python **3.10 trở lên**.
 - Tự cài MuMuPlayer, khởi động máy ảo Android và bật root cùng ADB.
 - Cài Google Play Store và Google One trong Android, rồi đăng nhập tài khoản cần kiểm tra.
-- Chuẩn bị kết nối ADB và Frida **16.5.9** tương thích. Công cụ có thể hỗ trợ tìm và cài các thành phần này, **nhưng không tự cài MuMuPlayer**.
+- Chuẩn bị kết nối ADB và Frida **16.7.19** tương thích. Công cụ có thể hỗ trợ tìm và cài các thành phần này, **nhưng không tự cài MuMuPlayer**.
 
 ### Bước 1 — Cài MuMuPlayer
 
@@ -131,13 +131,13 @@ sh run-linux.sh
 
 **Dùng nhánh `main`:** Sau khi phần Linux được tích hợp, hãy clone trực tiếp `main` theo lệnh trên. Không cần chuyển sang nhánh nghiên cứu hay nhánh PR.
 
-Dùng phiên bản có tệp `run-linux.sh`. Tập lệnh mở giao diện và cài các phiên bản Textual và Frida 16.5.9 đã định sẵn vào `.venv` cục bộ. Nếu Ubuntu không tạo được môi trường, hãy cài `python3-venv` hoặc gói venv dành cho phiên bản Python đang dùng.
+Dùng phiên bản có tệp `run-linux.sh`. Tập lệnh mở giao diện và cài các phiên bản Textual và Frida 16.7.19 đã định sẵn vào `.venv` cục bộ. Nếu Ubuntu không tạo được môi trường, hãy cài `python3-venv` hoặc gói venv dành cho phiên bản Python đang dùng.
 
 - `sh run-linux.sh --check` chạy Bước 0 và có thể thay đổi cài đặt Android, Frida hoặc mạng.
 - `sh run-linux.sh --list` chạy Bước 1 để xem ưu đãi mà không yêu cầu thanh toán. Lệnh vẫn có thể thiết lập môi trường Android.
 - `sh run-linux.sh --step 3` mở phần nâng cao với Bước 3 đã chọn. `sh run-linux.sh --sequence` mở chế độ hướng dẫn từ Bước 2. Cả hai lệnh chỉ mở giao diện.
 
-**Android 16 trở lên:** Tập lệnh Linux dừng trước khi thiết lập thiết bị vì Frida 16.5.9 chưa hỗ trợ Android 16. Bạn vẫn có thể kiểm tra USB bằng **Diagnose Android connection**.
+**Android 16 trở lên:** Tập lệnh Linux dừng trước khi thiết lập thiết bị vì Frida 16.7.19 chưa hỗ trợ Android 16. Bạn vẫn có thể kiểm tra USB bằng **Diagnose Android connection**.
 
 **Các bước 2–4 có thể phát sinh khoản thanh toán thật trên Google Play.** Mỗi bước cần xác nhận riêng, tài khoản Play đã được xác minh và ưu đãi phù hợp. Trước khi tiếp tục chuỗi, hãy xác minh gói thuê bao và ngày gia hạn trong Google Play. Luồng thanh toán trên Linux được kiểm thử bằng mô phỏng. Kiểm tra trọn quy trình trên thiết bị thật vẫn chưa hoàn tất. [Cài đặt Linux, xử lý lỗi USB và kiểm tra](docs/LINUX.md).
 
@@ -212,7 +212,7 @@ CLI trên Windows dùng để chuẩn bị môi trường và chẩn đoán. Cá
 ## 5. Kết quả và xử lý lỗi
 
 - **Không tìm thấy MuMu/ADB:** kiểm tra máy ảo, root, ADB và trạng thái kết nối.
-- **Lỗi Frida:** mở log và kiểm tra phiên bản **16.5.9**/khả năng tương thích Android.
+- **Lỗi Frida:** mở log và kiểm tra phiên bản **16.7.19**/khả năng tương thích Android.
 - **Không có ưu đãi:** mở Google One/Play Store, rồi chạy lại **Step 1**.
 - **Sai tài khoản:** xác nhận đúng hồ sơ Google Play, không bỏ qua xác minh.
 - **Checkout đã gửi nhưng chưa xác nhận:** không coi là gia hạn; kiểm tra trực tiếp Google Play trước khi thử lại.

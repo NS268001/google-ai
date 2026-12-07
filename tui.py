@@ -1815,7 +1815,8 @@ class GoogleAITUI(App[None]):
             return f"{issue.title}. {issue.instruction}"
         detail = next((line for line in reversed(lines) if line.startswith("[X] ")), "")
         text = detail[4:] if detail else "Check Google One, ADB and Frida."
-        return (f"Pro trial stacking stopped: {text} "
+        prefix = "" if text.startswith("Pro trial stacking stopped:") else "Pro trial stacking stopped: "
+        return (f"{prefix}{text} "
                 + ("Check Google Play before retrying." if launching else "No checkout started."))
 
     def _end_pro_action(self, previous_step: int | None, controls: tuple) -> bool:

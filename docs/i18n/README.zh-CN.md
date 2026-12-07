@@ -30,7 +30,7 @@
 - **Windows**、PowerShell **5.1+**、Python **3.10+**。
 - **自行安装 MuMuPlayer**，在 Android 模拟器中启用 root 和 ADB 调试。
 - 在模拟器中安装并登录 **Google Play Store** 与 **Google One**。
-- 工具可在缺少时寻找/下载 **Android SDK Platform-Tools（ADB）**并准备 **Frida 16.5.9**，但**不会自动下载或安装 MuMuPlayer**。Frida 与 Android 版本的兼容性需单独确认。
+- 工具可在缺少时寻找/下载 **Android SDK Platform-Tools（ADB）**并准备 **Frida 16.7.19**，但**不会自动下载或安装 MuMuPlayer**。Frida 与 Android 版本的兼容性需单独确认。
 
 **MuMuPlayer 官方下载：**[mumuplayer.com/download](https://www.mumuplayer.com/download/)（选择 Windows 版本）。请勿使用不明镜像站。更多说明见[项目安装 Wiki](https://github.com/hoangsvit/google-ai/wiki/Install)。
 
@@ -160,7 +160,7 @@ CLI 确认选项为 **1 = Continue（继续）、2 = End run（结束）、0 = S
 ## 5. 结果与排查
 
 - **检测不到 MuMu/ADB：**检查模拟器运行状态、root、ADB 授权及设备连接。
-- **Frida 错误：**查看技术日志，核对 **16.5.9** 及 Android 兼容性。
+- **Frida 错误：**查看技术日志，核对 **16.7.19** 及 Android 兼容性。
 - **没有优惠：**启动 Google One/Play Store，重新执行 **Step 1**。
 - **账户不匹配：**在 Play Store 检查登录账号，不要跳过验证。
 - **已尝试提交结账：**不等于成功续订；重新操作前必须在 Google Play 上确认。

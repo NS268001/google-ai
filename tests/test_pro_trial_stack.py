@@ -197,6 +197,35 @@ class RunTests(unittest.TestCase):
         self.assertNotIn("SECRET", text)
         self.assertNotIn("private", text)
 
+    def test_timeout_and_frida_attach_errors_report_safe_actionable_text(self):
+        import subprocess
+        from tui import GoogleAITUI
+
+        class TimeoutBridge(FakeBridge):
+            def query(self, products):
+                raise subprocess.TimeoutExpired(["adb"], 30)
+
+        class ProcessNotFoundError(Exception):
+            pass
+
+        class AttachBridge(FakeBridge):
+            def query(self, products):
+                raise ProcessNotFoundError("pid=12345")
+
+        code, text, _ = run_stack(TimeoutBridge([]))
+        self.assertEqual(1, code)
+        self.assertIn("timed out", text)
+        self.assertNotIn("unexpected engine error", text)
+
+        code2, text2, _ = run_stack(AttachBridge([]))
+        self.assertEqual(1, code2)
+        self.assertIn("Could not attach to Google One via Frida", text2)
+        self.assertNotIn("12345", text2)
+
+        app = GoogleAITUI(repo=Path("."))
+        msg = app._pro_stack_failure(text, launching=True)
+        self.assertEqual(msg.count("Pro trial stacking stopped:"), 1)
+
     def test_invalid_identity_is_rejected_before_any_bridge_use(self):
         factory = MagicMock()
         with redirect_stdout(io.StringIO()):
@@ -217,6 +246,35 @@ class RunTests(unittest.TestCase):
         with patch("multiline_ultra.FridaBridge") as bridge:
             stack._open_bridge(SERIAL, ACCOUNT)
         bridge.assert_called_once_with(expected_account=ACCOUNT, expected_device=SERIAL)
+
+    def test_verified_bridge_enter_does_not_import_frida_before_setup(self):
+        import sys
+        import multiline_ultra
+
+        bridge = multiline_ultra.FridaBridge(expected_account=ACCOUNT, expected_device=SERIAL)
+        with patch.dict(sys.modules, {"frida": None}), \
+             patch.object(bridge, "_open_verified_device", return_value=bridge) as open_verified:
+            self.assertIs(bridge.__enter__(), bridge)
+        open_verified.assert_called_once_with()
+
+    def test_open_verified_device_installs_pinned_frida_before_server_check(self):
+        import multiline_ultra
+
+        bridge = multiline_ultra.FridaBridge(expected_account=ACCOUNT, expected_device=SERIAL)
+        bridge.device = MagicMock()
+        order = []
+        with patch("device_diagnostics.locate_adb", return_value="/usr/bin/adb"), \
+             patch("device_selector.online_serials", return_value=[SERIAL]), \
+             patch("ultra0.ensure_root"), \
+             patch("ultra0.current_play_account", return_value=ACCOUNT), \
+             patch("ultra_checkout._ensure_pinned_frida",
+                   side_effect=lambda: order.append("ensure_pinned_frida")), \
+             patch("ultra0.ensure_frida_server",
+                   side_effect=lambda: (order.append("ensure_frida_server"),
+                                        (_ for _ in ()).throw(multiline_ultra.StateError("stop-after-check")))):
+            with self.assertRaisesRegex(multiline_ultra.StateError, "stop-after-check"):
+                bridge._open_verified_device()
+        self.assertEqual(order, ["ensure_pinned_frida", "ensure_frida_server"])
 
 
 class CloseBlockingAppsTests(unittest.TestCase):

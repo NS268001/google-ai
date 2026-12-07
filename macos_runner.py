@@ -26,7 +26,7 @@ from device_selector import auto_select_device, online_serials
 from tui_core import MESSAGES, offer_explorer_lines
 
 ROOT = Path(__file__).resolve().parent
-FRIDA_REQUIRED = "16.5.9"
+FRIDA_REQUIRED = "16.7.19"
 REPORT_DIR = ROOT / "ultra0-report"
 LINUX_WORKDIR = "EPLUS_LINUX_STAGE_WORKDIR"
 EMAIL = re.compile(r"^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}$")
@@ -113,7 +113,7 @@ def run_engine(command: list[str], env: dict[str, str]) -> int:
         ("root is unavailable", "Root is unavailable. Check root authorization on Android."),
         ("environment preflight passed", "Android environment preflight passed."),
         ("downloading official matching frida", "Downloading the matching Android Frida server."),
-        ("frida-server 16.5.9 started", "Android Frida server started."),
+        ("frida-server 16.7.19 started", "Android Frida server started."),
         ("could not start", "An Android service could not start. Check device root and compatibility."),
         ("calledprocesserror", "An Android command failed. Check USB connection and device permissions."),
         ("action required:", "Action required: Complete the prompt on Android, then confirm here."),

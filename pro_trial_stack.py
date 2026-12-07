@@ -197,7 +197,14 @@ def run(serial: str, account: str, *, launch: bool = False,
             return 0
     except Exception as exc:  # The engine raises StateError with user-safe text.
         name = type(exc).__name__
-        detail = str(exc) if name in {"StateError", "UserAborted"} else "unexpected engine error"
+        if name in {"StateError", "UserAborted"}:
+            detail = str(exc)
+        elif name in {"TimeoutExpired", "TimedOutError"}:
+            detail = "Android or Frida command timed out. Check Google Play and Google One, then retry."
+        elif name in {"ProcessNotFoundError", "TransportError", "ServerNotRunningError", "PermissionDeniedError"}:
+            detail = "Could not attach to Google One via Frida. Reopen Google One and retry."
+        else:
+            detail = "unexpected engine error"
         print(f"[X] Pro trial stacking stopped: {detail}")
         return 1
 

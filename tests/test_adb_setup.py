@@ -73,6 +73,27 @@ class AdbSetupTests(unittest.TestCase):
         self.assertIn("--serial", called.call_args.args[0])
         self.assertIn("emulator-5554", called.call_args.args[0])
 
+    def test_failed_frida_upgrade_stops_before_adb_discovery(self):
+        class FailedPip:
+            returncode = 1
+            stdout = ""
+            stderr = "ERROR: could not download frida==16.7.19"
+
+        with patch("importlib.metadata.version", return_value="16.5.9"), \
+             patch.object(installer.subprocess, "run", return_value=FailedPip()) as run, \
+             patch.object(installer, "check_python"), \
+             patch.object(installer, "find_adb") as find_adb:
+            with self.assertRaises(SystemExit) as exited:
+                installer.main()
+        self.assertEqual(exited.exception.code, 1)
+        self.assertEqual(run.call_count, 2)
+        find_adb.assert_not_called()
+
+    def test_windows_batch_wrapper_propagates_setup_failure(self):
+        bat = (Path(__file__).resolve().parents[1] / "tools" / "windows" / "setup-environment.bat").read_text(encoding="utf-8")
+        self.assertIn("if errorlevel 1", bat)
+        self.assertIn("exit /b %errorlevel%", bat)
+
 
 if __name__ == "__main__":
     unittest.main()
