@@ -152,6 +152,7 @@ class OriginalFlowGuardrails(unittest.TestCase):
              patch.object(ultra0, "ADB"), patch.object(ultra0, "SERIAL"), \
              patch.object(ultra0, "ensure_root"), \
              patch.object(ultra0, "current_play_account", return_value="selected@example.com"), \
+             patch("ultra_checkout._ensure_pinned_frida"), \
              patch.object(ultra0, "ensure_module_apk"), \
              patch.object(ultra0, "ensure_frida_server"), \
              patch.object(ultra0, "launch_app", return_value=123), \

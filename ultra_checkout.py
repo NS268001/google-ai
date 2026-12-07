@@ -286,11 +286,14 @@ def _ensure_pinned_frida() -> None:
         pass
     if "frida" in sys.modules:
         return
-    result = subprocess.run(
-        [sys.executable, "-m", "pip", "install", "--disable-pip-version-check",
-         "--no-cache-dir", f"frida=={FRIDA_REQUIRED}"],
-        capture_output=True, text=True, errors="replace", timeout=240, check=False,
-    )
+    try:
+        result = subprocess.run(
+            [sys.executable, "-m", "pip", "install", "--disable-pip-version-check",
+             "--no-cache-dir", f"frida=={FRIDA_REQUIRED}"],
+            capture_output=True, text=True, errors="replace", timeout=240, check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise RuntimeError(f"Frida {FRIDA_REQUIRED} installation failed.") from exc
     importlib.invalidate_caches()
     try:
         installed = importlib.metadata.version("frida")
