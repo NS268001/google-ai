@@ -63,33 +63,49 @@ def check_python():
 
 def install_frida():
     step("Installing pinned Frida 16.7.19")
+    from importlib import metadata
     try:
-        import frida
-        if frida.__version__ == "16.7.19":
-            ok(f"Frida {frida.__version__} is already installed")
+        installed = metadata.version("frida")
+    except metadata.PackageNotFoundError:
+        installed = None
+    if installed == "16.7.19":
+        verify = subprocess.run(
+            [sys.executable, "-c", "import frida; print(frida.__version__)"],
+            capture_output=True, text=True, errors="ignore",
+        )
+        if verify.returncode == 0 and verify.stdout.strip() == "16.7.19":
+            ok("Frida 16.7.19 is already installed")
             return
-        warn(f"Current Frida is {frida.__version__}; switching to pinned 16.7.19...")
-    except Exception:
-        pass
+    elif installed:
+        warn(f"Current Frida is {installed}; switching to pinned 16.7.19...")
 
     cmds = [
         [sys.executable, "-m", "pip", "install", "--no-cache-dir", "frida==16.7.19"],
         [sys.executable, "-m", "pip", "install", "--no-cache-dir",
          "-i", "https://pypi.tuna.tsinghua.edu.cn/simple", "frida==16.7.19"],
     ]
+    pip_ok = False
     for c in cmds:
         print("   " + " ".join(c[2:]))
         r = subprocess.run(c, capture_output=True, text=True, errors="ignore")
         if r.returncode == 0:
+            pip_ok = True
             break
-        print("   " + (r.stderr or r.stdout).strip().splitlines()[-1][:160])
-    try:
-        import importlib
-        import frida
-        importlib.reload(frida)
-        ok(f"Frida {frida.__version__} installed")
-    except Exception as e:
-        die(f"Failed to install Frida: {e}\n   Run: pip install frida==16.7.19")
+        lines = (r.stderr or r.stdout).strip().splitlines()
+        if lines:
+            print("   " + lines[-1][:160])
+    if not pip_ok:
+        die("Failed to install Frida 16.7.19.\n   Run: pip install frida==16.7.19")
+    verify = subprocess.run(
+        [sys.executable, "-c", "import frida; print(frida.__version__)"],
+        capture_output=True, text=True, errors="ignore",
+    )
+    actual = verify.stdout.strip()
+    if verify.returncode != 0 or actual != "16.7.19":
+        err_lines = verify.stderr.strip().splitlines()
+        detail = actual or (err_lines[-1][:160] if err_lines else "import failed")
+        die(f"Failed to verify Frida 16.7.19 (got: {detail})\n   Run: pip install frida==16.7.19")
+    ok(f"Frida {actual} installed")
 
 
 def adb_is_working(adb: Path | str) -> bool:

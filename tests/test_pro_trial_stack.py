@@ -197,6 +197,35 @@ class RunTests(unittest.TestCase):
         self.assertNotIn("SECRET", text)
         self.assertNotIn("private", text)
 
+    def test_timeout_and_frida_attach_errors_report_safe_actionable_text(self):
+        import subprocess
+        from tui import GoogleAITUI
+
+        class TimeoutBridge(FakeBridge):
+            def query(self, products):
+                raise subprocess.TimeoutExpired(["adb"], 30)
+
+        class ProcessNotFoundError(Exception):
+            pass
+
+        class AttachBridge(FakeBridge):
+            def query(self, products):
+                raise ProcessNotFoundError("pid=12345")
+
+        code, text, _ = run_stack(TimeoutBridge([]))
+        self.assertEqual(1, code)
+        self.assertIn("timed out", text)
+        self.assertNotIn("unexpected engine error", text)
+
+        code2, text2, _ = run_stack(AttachBridge([]))
+        self.assertEqual(1, code2)
+        self.assertIn("Could not attach to Google One via Frida", text2)
+        self.assertNotIn("12345", text2)
+
+        app = GoogleAITUI(repo=Path("."))
+        msg = app._pro_stack_failure(text, launching=True)
+        self.assertEqual(msg.count("Pro trial stacking stopped:"), 1)
+
     def test_invalid_identity_is_rejected_before_any_bridge_use(self):
         factory = MagicMock()
         with redirect_stdout(io.StringIO()):
