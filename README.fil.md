@@ -1,6 +1,6 @@
 # ePlus AI Toolkit — Filipino
 
-<!-- Source README.md git-blob: 9b187dc0004800a081d742991759567a6a0e8dcf -->
+<!-- Source README.md git-blob: 396c9fde02a1ed79dff0af29ae023d6a4aba97f0 -->
 
 [English](README.md) · [Tiếng Việt](README.vi.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md) · [Bahasa Indonesia](README.id.md) · **Filipino** · [Русский](README.ru.md)
 
@@ -14,7 +14,9 @@ Toolkit sa terminal para sa **Windows, macOS at Linux** upang suriin ang mga alo
 > **Hindi opisyal na proyekto; posibleng magkaroon ng totoong singil.** Maaaring magbukas ang dashboard Steps **2–4** ng Google Play checkout para sa manu-manong pagkumpirma. Maaaring awtomatikong magsimula ng pagbili ang lumang CLI scripts; gamitin ang kasalukuyang dashboard. Tiyakin sa Google Play ang account, singil ngayon, susunod na presyo at petsa ng renewal. Hindi patunay ng eligibility o aktibong subscription ang mga alok o mensahe ng checkout.
 
 > [!NOTE]
-> **Posibleng US$3.08 lamang ang unang gastos, kasama ang buwis.** Ayon sa maintainer, maaari itong maging kabuuang unang gastos kung walang karagdagang singil sa mga susunod na pagbabago. Ang nakatalang paunang subscription na **30 GB + Gmail Professional Add-on** ay US$0.89/buwan + US$2.00/buwan, US$0.14 na buwis ng estado at US$0.05 na lokal na buwis, kabuuang US$3.08/buwan para sa unang bundle. Totoong singil ito, hindi card verification hold o regular na presyo ng Google AI Ultra. Ang resibo ay para lamang sa unang bundle at hindi nagpapatunay ng presyo o tagumpay ng susunod na pagbabago. Maaaring mag-iba ang buwis, eligibility, karagdagang singil at renewal. Suriin ang bawat checkout bago kumpirmahin; walang garantiya ng tuloy-tuloy na access o refund.
+> **Mga nakitang presyo ng Ultra (7 Disyembre 2026).** Ipinakita ng Google Play ang **US$99.99 + buwis para sa Google AI Ultra (20 TB)** at **US$199.99 + buwis para sa Google AI Ultra (30 TB)**. Ang pamagat ay **Google AI Pro (5 TB) + add-ons**; ang 5 TB ay para sa Pro, hindi Ultra. Mga halimbawa ito ng singil ngayon, hindi verification hold o garantisadong presyo. Gumamit lamang ng eligible na alok at magpatuloy kung kaya ang buong singil at renewal. Checkout opening lamang ang ipinapakita, hindi nakumpletong bayad, refund o activation. Hindi napatunayan o garantisado ang isang buwang libreng Ultra.
+>
+> **Legacy Plan A initial bundle lamang — US$3.08 kasama ang buwis.** Ang nakatalang paunang subscription na **30 GB + Gmail Professional Add-on** ay US$0.89/buwan + US$2.00/buwan, US$0.14 na buwis ng estado at US$0.05 na lokal na buwis, kabuuang US$3.08/buwan para sa unang bundle. Totoong singil ito, hindi card verification hold o regular na presyo ng Google AI Ultra. Ang resibo ay para lamang sa unang bundle at hindi nagpapatunay ng presyo o tagumpay ng susunod na pagbabago. Maaaring mag-iba ang buwis, eligibility, karagdagang singil at renewal. Suriin ang bawat checkout bago kumpirmahin; walang garantiya ng tuloy-tuloy na access o refund.
 
 ## 1. Paunawa at limitasyon
 
@@ -135,7 +137,7 @@ Ready → Scanning → Review ang status. Maaaring mabigo ang pagbubukas ng chec
 | --- | --- | --- |
 | Tab | **Ultra** — default na one-shot bundle (`30 TB` `g1.ai.pro` o `20 TB` `g1.20tb.v2`), dagdag ang **Legacy steps  +** (CLI/history 2–4) | Pro, isang hakbang, **Run this step** |
 | Gawain | Ibinubundol ang `$0` Pro trials + napiling bayad na Ultra sa dulo; sinusuri ng **Legacy steps  +** ang 30 GB + Gmail Add-on, Ultra at 30 GB | Scan ng Pro offer metadata |
-| Gastos | Totoong singil; buwanang lokal na presyo ng Ultra ang sinisingil ngayon sa one-shot; US$3.08 ang nakatalang unang Plan A bundle | Google ang nagtatakda ng presyo at card verification |
+| Gastos | Nakitang presyo: US$99.99 + buwis (20 TB) o US$199.99 + buwis (30 TB); maaaring mag-iba ang total at renewal sa Google Play. US$3.08 ay para lamang sa legacy Plan A initial bundle. | Google ang nagtatakda ng presyo at card verification |
 | Bago ang checkout | Hiwalay na approval dialog (mga item, presyo, babala) bawat checkout | Continue/Cancel; maaaring magsara ang Google One at Google Pay sa Android |
 | Kumpirmasyon | Manu-mano sa Google Play | Suriin ang terms; hindi awtomatikong kinukumpirma ng toolkit |
 | Account | Binabasa ang aktibong Play account; kailangan ng tugmang naunang purchase para sa Plan A Steps 3–4 | Google ang nagtatakda ng eligibility |
