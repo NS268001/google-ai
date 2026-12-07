@@ -130,6 +130,11 @@ class MacStageAdapterTests(unittest.TestCase):
         self.assertIn("sh run-macos.sh", src)
         self.assertNotIn("ultra0.py --force", src)
 
+    def test_launcher_sets_macos_system_ca_fallback(self):
+        src = (Path(__file__).resolve().parents[1] / "run-macos.sh").read_text(encoding="utf-8")
+        self.assertIn("SSL_CERT_FILE=/etc/ssl/cert.pem", src)
+        self.assertIn("get_default_verify_paths().cafile", src)
+
 
 class MacTuiTests(unittest.IsolatedAsyncioTestCase):
     async def test_macos_exposes_only_plan_a_steps_and_never_auto_runs(self):
