@@ -257,6 +257,25 @@ class RunTests(unittest.TestCase):
             self.assertIs(bridge.__enter__(), bridge)
         open_verified.assert_called_once_with()
 
+    def test_open_verified_device_installs_pinned_frida_before_server_check(self):
+        import multiline_ultra
+
+        bridge = multiline_ultra.FridaBridge(expected_account=ACCOUNT, expected_device=SERIAL)
+        bridge.device = MagicMock()
+        order = []
+        with patch("device_diagnostics.locate_adb", return_value="/usr/bin/adb"), \
+             patch("device_selector.online_serials", return_value=[SERIAL]), \
+             patch("ultra0.ensure_root"), \
+             patch("ultra0.current_play_account", return_value=ACCOUNT), \
+             patch("ultra_checkout._ensure_pinned_frida",
+                   side_effect=lambda: order.append("ensure_pinned_frida")), \
+             patch("ultra0.ensure_frida_server",
+                   side_effect=lambda: (order.append("ensure_frida_server"),
+                                        (_ for _ in ()).throw(multiline_ultra.StateError("stop-after-check")))):
+            with self.assertRaisesRegex(multiline_ultra.StateError, "stop-after-check"):
+                bridge._open_verified_device()
+        self.assertEqual(order, ["ensure_pinned_frida", "ensure_frida_server"])
+
 
 class CloseBlockingAppsTests(unittest.TestCase):
     @staticmethod
