@@ -688,12 +688,12 @@ class FridaBridge:
         self.expected_device = expected_device
 
     def __enter__(self):
-        import frida
         import plan_a_device as device
 
         self.device = device
         if self.expected_account or self.expected_device:
             return self._open_verified_device()
+        import frida
         device.ADB = device.find_adb()
         device.pick_device()
         device.ensure_root()

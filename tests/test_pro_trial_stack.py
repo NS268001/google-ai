@@ -247,6 +247,16 @@ class RunTests(unittest.TestCase):
             stack._open_bridge(SERIAL, ACCOUNT)
         bridge.assert_called_once_with(expected_account=ACCOUNT, expected_device=SERIAL)
 
+    def test_verified_bridge_enter_does_not_import_frida_before_setup(self):
+        import sys
+        import multiline_ultra
+
+        bridge = multiline_ultra.FridaBridge(expected_account=ACCOUNT, expected_device=SERIAL)
+        with patch.dict(sys.modules, {"frida": None}), \
+             patch.object(bridge, "_open_verified_device", return_value=bridge) as open_verified:
+            self.assertIs(bridge.__enter__(), bridge)
+        open_verified.assert_called_once_with()
+
 
 class CloseBlockingAppsTests(unittest.TestCase):
     @staticmethod
