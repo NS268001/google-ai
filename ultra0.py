@@ -19,6 +19,7 @@ import argparse, base64, hashlib, hmac, json, os, re, struct, subprocess, sys, t
 import shlex
 from pathlib import Path
 import tempfile
+import zipfile
 from uuid import uuid4
 from xml.etree import ElementTree
 
@@ -394,6 +395,27 @@ def ensure_module_apk(local_source=None, remote_path=MODULE_REMOTE):
         if state not in ("present", "missing"):
             raise RuntimeError("Unexpected billing module file type")
         existing = state == "present"
+        expected_digest = None
+        if local_source is not None:
+            source = Path(local_source)
+            with zipfile.ZipFile(source) as archive:
+                if "classes.dex" not in archive.namelist() or archive.testzip() is not None:
+                    raise RuntimeError("Invalid local billing module archive")
+            expected_digest = hashlib.sha256(source.read_bytes()).hexdigest()
+
+        def verify_remote_digest():
+            result = sh("shell",
+                        f"test ! -L {path} && test -f {path} && sha256sum {path}",
+                        timeout=30, check=True).strip()
+            match = re.fullmatch(r"([0-9a-fA-F]{64})\s+[^\r\n]+", result)
+            if not match:
+                raise RuntimeError("Billing module checksum unavailable")
+            return hmac.compare_digest(match.group(1).lower(), expected_digest)
+
+        if existing and expected_digest is not None and not verify_remote_digest():
+            # A stale or damaged module must not be used. Do not overwrite a
+            # device file that differs from the packaged artifact automatically.
+            raise RuntimeError("Existing billing module checksum mismatch")
         if not existing:
             note("Pushing billing module to Android (one-time setup)...")
             if local_source is None:
@@ -403,6 +425,8 @@ def ensure_module_apk(local_source=None, remote_path=MODULE_REMOTE):
                     sh("push", str(tmp), remote_path, timeout=120, check=True)
             else:
                 sh("push", str(local_source), remote_path, timeout=120, check=True)
+        if expected_digest is not None and not verify_remote_digest():
+            raise RuntimeError("Transferred billing module checksum mismatch")
         # The app loading the module must not have write access to it.
         # Repeat the file-type guard in both shell contexts, including after
         # a fresh push and before the privileged fallback.
@@ -417,7 +441,7 @@ def ensure_module_apk(local_source=None, remote_path=MODULE_REMOTE):
                          timeout=15, check=True).strip() == "ok"
         if not changed:
             raise RuntimeError("Permission change not confirmed")
-    except (OSError, RuntimeError, subprocess.TimeoutExpired):
+    except (OSError, RuntimeError, zipfile.BadZipFile, subprocess.TimeoutExpired):
         print("EPLUS_ISSUE:billing_module_setup_failed", flush=True)
         warn("Billing module setup failed. Check authorized Android access and file permissions.")
         raise RuntimeError("Billing module setup failed") from None
