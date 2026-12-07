@@ -614,6 +614,27 @@ class StackDashboardTests(unittest.IsolatedAsyncioTestCase):
                     self.assertFalse(app.busy)
                     self.assertIn("Completed", str(app.query_one("#stage_pro", Static).render()))
 
+    def test_billing_boot_failure_has_actionable_scan_and_launch_guidance(self):
+        with tempfile.TemporaryDirectory() as directory:
+            app = self.make_app(directory)
+            output = ('[X] Pro trial stacking stopped: boot: Error: '
+                      'java.lang.ClassNotFoundException: Didn\'t find class '
+                      '"com.android.billingclient.api.BillingClient" on path: '
+                      'DexPathList[/data/local/tmp/module_910.apk]')
+            scan = app._pro_stack_failure(output)
+            self.assertIn("Billing initialization failed", scan)
+            self.assertIn("No checkout started.", scan)
+            self.assertNotIn("DexPathList", scan)
+            launch = app._pro_stack_failure(output, launching=True)
+            self.assertIn("payment history before retrying", launch)
+            self.assertNotIn("No checkout started.", launch)
+            unrelated = app._pro_stack_failure(
+                "[X] Pro trial stacking stopped: boot: Error: "
+                "java.lang.ClassNotFoundException: other.Class")
+            self.assertEqual(1, unrelated.count("Pro trial stacking stopped:"))
+            self.assertNotIn("Billing initialization failed", unrelated)
+            self.assertIn("No checkout started.", unrelated)
+
     async def test_scan_failure_releases_controls(self):
         with tempfile.TemporaryDirectory() as directory:
             app = self.make_app(directory)
