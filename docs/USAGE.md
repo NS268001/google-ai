@@ -20,6 +20,8 @@ While idle, the dashboard checks existing ADB connections roughly every five sec
 3. Check the account and offer information on the Android screen. A listed offer is **not** a guarantee of eligibility or a successful subscription.
 4. In **Ultra**, select `Ultra 30 TB · g1.ai.pro` or `Ultra 20 TB · g1.20tb.v2` in the dropdown and select **Run this step** to run the one-shot bundle checkout (see [Ultra one-shot bundle checkout](ultra-bundle-checkout.md)). For the three-step Plan A workflow, expand **Legacy steps  +**, choose Step 1, 2, or 3, and select **Run this step**. **Check Device & Offers** is optional. Each paid stage checks the device, active Play account and offer before checkout. Use **Choose account** to specify a different profile.
 
+**Observed Ultra pricing (7 December 2026):** US$99.99 + tax for 20 TB or US$199.99 + tax for 30 TB. These are checkout examples, not guaranteed prices or a free-month offer. The Pro 5 TB label refers to Pro, not Ultra. Check the actual total and renewal terms in Google Play. The screenshots do not prove payment, refund or activation.
+
 In **Pro**, select **Run this step** beside **Scan and review Pro offers** to check zero-price first phases on the active Google Play account and open the offer review dialog (`All Offers (Default)`, `Exclude 15-Month Offer`, or `Custom Selection`); **Continue** can open one Google Play checkout and requires its own approval. See the [Pro guide](PRO-TRIALS.md).
 
 On Windows, Step 1 is optional for Plan A. Use it to view monthly plans for 30 GB, Gmail add-on and Ultra. After confirming a change in Google Play, use **Check subscription** to check the result.
