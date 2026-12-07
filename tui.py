@@ -1814,7 +1814,15 @@ class GoogleAITUI(App[None]):
         if issue:
             return f"{issue.title}. {issue.instruction}"
         detail = next((line for line in reversed(lines) if line.startswith("[X] ")), "")
+        if any("ClassNotFoundException" in line
+               and "com.android.billingclient.api.BillingClient" in line
+               and "boot:" in line for line in lines):
+            return ("Billing initialization failed: the Android runtime could not load BillingClient. "
+                    "Check the installed Google One and Google Play versions and the local Debug log. "
+                    + ("Check Google Play subscriptions and payment history before retrying."
+                       if launching else "No checkout started."))
         text = detail[4:] if detail else "Check Google One, ADB and Frida."
+        text = text.removeprefix("Pro trial stacking stopped: ").strip()
         return (f"Pro trial stacking stopped: {text} "
                 + ("Check Google Play before retrying." if launching else "No checkout started."))
 
