@@ -1,6 +1,6 @@
 # ePlus AI Toolkit — Español
 
-<!-- Source README.md git-blob: 9b187dc0004800a081d742991759567a6a0e8dcf -->
+<!-- Source README.md git-blob: 396c9fde02a1ed79dff0af29ae023d6a4aba97f0 -->
 
 [English](README.md) · [Tiếng Việt](README.vi.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · **Español** · [Français](README.fr.md) · [Bahasa Indonesia](README.id.md) · [Filipino](README.fil.md) · [Русский](README.ru.md)
 
@@ -18,7 +18,9 @@
 > **Proyecto no oficial. Pueden producirse cargos.** Los pasos 2–4 del panel abren el pago en Google Play para que lo confirmes. La antigua CLI de Pro (pasos 2–5) puede pulsar **Subscribe** automáticamente tras las comprobaciones. Verifica la cuenta, el importe de hoy, el precio de renovación y su fecha en Google Play. La lista de ofertas y los mensajes de pago por sí solos no confirman una suscripción.
 
 > [!NOTE]
-> **Coste inicial total — podría ser de solo US$3.08 (impuestos incluidos).** Según el responsable del proyecto, el proceso completo podría costar únicamente **US$3.08** inicialmente si los cambios posteriores no generan cargos adicionales. El recibo del paquete inicial **30 GB + Gmail Professional Add-on** indica US$0.89/mes + US$2.00/mes, más US$0.14 de impuesto estatal y US$0.05 de impuesto local, para un total de **US$3.08/mes** por ese paquete inicial. Es un cargo real de suscripción, no una retención de verificación ni el precio de renovación de Google AI Ultra. El recibo solo documenta el paquete inicial; no acredita los costes ni el resultado de los cambios posteriores. Los impuestos, la elegibilidad, los cargos adicionales y las renovaciones pueden variar. Revisa cada pantalla de pago de Google Play antes de confirmar. No se garantizan el acceso continuado ni los reembolsos.
+> **Precios de Ultra observados (7 de diciembre de 2026).** Google Play mostró **US$99.99 + impuestos para Google AI Ultra (20 TB)** y **US$199.99 + impuestos para Google AI Ultra (30 TB)**. El título era **Google AI Pro (5 TB) + add-ons**; los 5 TB corresponden a Pro, no a Ultra. Son ejemplos del importe de hoy, no una retención ni un precio garantizado. Utiliza solo ofertas para las que cumplas los requisitos y continúa únicamente si puedes asumir el cargo íntegro y la renovación. Las capturas muestran la apertura del pago, no un pago completado, reembolso ni activación. No se ha verificado ni garantizado un mes gratis de Ultra.
+>
+> **Solo paquete inicial de Plan A antiguo — US$3.08 (impuestos incluidos).** El recibo del paquete inicial **30 GB + Gmail Professional Add-on** indica US$0.89/mes + US$2.00/mes, más US$0.14 de impuesto estatal y US$0.05 de impuesto local, para un total de **US$3.08/mes** por ese paquete inicial. Es un cargo real de suscripción, no una retención de verificación ni el precio de renovación de Google AI Ultra. El recibo solo documenta el paquete inicial; no acredita los costes ni el resultado de los cambios posteriores. Los impuestos, la elegibilidad, los cargos adicionales y las renovaciones pueden variar. Revisa cada pantalla de pago de Google Play antes de confirmar. No se garantizan el acceso continuado ni los reembolsos.
 
 ## Descargo de responsabilidad
 
@@ -160,7 +162,7 @@ El estado cambia de **Ready** a **Scanning**, luego a **Review**. Continue solic
 |---|---|---|
 | Pestaña del panel | **Ultra**: paquete predeterminado en un paso (`30 TB` `g1.ai.pro` o `20 TB` `g1.20tb.v2`), además de **Legacy steps  +** (pasos 2–4 en la CLI/historial) | **Pro**: un paso, **Run this step** |
 | Qué hace | El flujo directo agrupa pruebas Pro a `$0` y el SKU Ultra de pago al final; **Legacy steps  +** parte de **30 GB + Gmail Add-on**, sustituye Gmail Add-on por **Ultra** y después quita **30 GB** | Consulta información de ofertas Pro y muestra controles de selección |
-| Dinero necesario | Un cargo de suscripción real. El flujo directo cobra hoy el precio mensual local de Ultra; el paquete inicial Plan A documentado es de US$3.08, como se indica al principio de este README | Google determina el precio y la verificación de la tarjeta; consulta el pago oficial |
+| Dinero necesario | Precios observados: US$99.99 + impuestos (20 TB) o US$199.99 + impuestos (30 TB); el total y la renovación dependen de Google Play. US$3.08 corresponde solo al paquete inicial de Plan A antiguo. | Google determina el precio y la verificación de la tarjeta; consulta el pago oficial |
 | Antes del pago | Ventana de aprobación independiente (artículos, precios y advertencias) para cada pago | Muestra las ofertas observadas con Continue y Cancel; Google One y Google Pay pueden cerrarse en Android |
 | Confirmación final | Confirmas en Google Play | Continue solicita abrir el pago en Android; comprueba las condiciones reales antes de confirmar. La herramienta no confirma automáticamente una suscripción |
 | Cuenta | Lee la cuenta activa de Play; los pasos 3–4 del Plan A requieren una compra previa coincidente | Google determina la elegibilidad |
