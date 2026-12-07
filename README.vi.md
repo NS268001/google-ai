@@ -1,6 +1,6 @@
 # ePlus AI Toolkit — Tiếng Việt
 
-<!-- Source README.md git-blob: 9b187dc0004800a081d742991759567a6a0e8dcf -->
+<!-- Source README.md git-blob: 396c9fde02a1ed79dff0af29ae023d6a4aba97f0 -->
 
 [English](README.md) · **Tiếng Việt** · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md) · [Bahasa Indonesia](README.id.md) · [Filipino](README.fil.md) · [Русский](README.ru.md)
 
@@ -16,7 +16,9 @@
 > **Công cụ không chính thức. Có thể phát sinh phí.** Step 2–4 trong giao diện mở màn hình thanh toán để bạn tự xác nhận. CLI Pro cũ ở Step 2–5 có thể tự nhấn **Subscribe** sau các bước kiểm tra. Hãy đối chiếu tài khoản, khoản phải trả hôm nay, giá kỳ sau và ngày gia hạn trên Google Play. Danh sách ưu đãi và thông báo gửi giao dịch chưa xác nhận gói đã kích hoạt.
 
 > [!NOTE]
-> **Tổng chi phí ban đầu — có thể chỉ US$3.08 (đã gồm thuế).** Theo người duy trì dự án, toàn bộ quy trình thay đổi gói có thể chỉ tốn **US$3.08** ban đầu nếu các lần thay đổi tiếp theo không phát sinh phí. Gói ban đầu **30 GB + Gmail Professional Add-on** trên chứng từ có giá US$0.89/tháng + US$2.00/tháng, cộng US$0.14 thuế bang và US$0.05 thuế địa phương, tổng cộng **US$3.08/tháng** cho gói ban đầu. Đây là khoản thanh toán đăng ký thực tế, không phải khoản tạm giữ xác minh thẻ hay giá gia hạn Google AI Ultra. Chứng từ chỉ thể hiện gói ban đầu, không xác nhận chi phí hoặc kết quả của các lần thay đổi tiếp theo. Thuế, điều kiện tham gia, phí phát sinh và giá gia hạn có thể khác nhau. Kiểm tra từng màn hình thanh toán Google Play trước khi xác nhận. Không bảo đảm quyền truy cập hoặc hoàn tiền.
+> **Giá checkout Ultra ghi nhận ngày 07/12/2026.** Google Play hiển thị **US$99.99 + thuế cho Google AI Ultra (20 TB)** và **US$199.99 + thuế cho Google AI Ultra (30 TB)**. Tiêu đề checkout là **Google AI Pro (5 TB) + add-ons**; 5 TB là dung lượng Pro, không phải Ultra. Đây là ví dụ số tiền phải trả ngay, không phải khoản giữ tiền xác minh thẻ hay giá được bảo đảm. Chỉ sử dụng ưu đãi đủ điều kiện và tiếp tục nếu có thể chịu toàn bộ chi phí và giá gia hạn. Ảnh chỉ xác nhận đã mở checkout, không chứng minh đã thanh toán, hoàn tiền hoặc kích hoạt. Chưa xác minh và không bảo đảm được miễn phí Ultra một tháng.
+>
+> **Chỉ áp dụng cho gói ban đầu của Plan A cũ — US$3.08 (đã gồm thuế).** Gói ban đầu **30 GB + Gmail Professional Add-on** trên chứng từ có giá US$0.89/tháng + US$2.00/tháng, cộng US$0.14 thuế bang và US$0.05 thuế địa phương, tổng cộng **US$3.08/tháng** cho gói ban đầu. Đây là khoản thanh toán đăng ký thực tế, không phải khoản tạm giữ xác minh thẻ hay giá gia hạn Google AI Ultra. Chứng từ chỉ thể hiện gói ban đầu, không xác nhận chi phí hoặc kết quả của các lần thay đổi tiếp theo. Thuế, điều kiện tham gia, phí phát sinh và giá gia hạn có thể khác nhau. Kiểm tra từng màn hình thanh toán Google Play trước khi xác nhận. Không bảo đảm quyền truy cập hoặc hoàn tiền.
 
 ## Tuyên bố miễn trừ trách nhiệm
 
@@ -160,7 +162,7 @@ Trạng thái chuyển từ **Ready** sang **Scanning**, rồi **Review**. Conti
 |---|---|---|
 | Tab trong giao diện | **Ultra** — mặc định gộp một lần (`30 TB` `g1.ai.pro` hoặc `20 TB` `g1.20tb.v2`), kèm **Legacy steps  +** (Step 2–4 trong CLI/lịch sử) | **Pro** — một bước, **Run this step** |
 | Chức năng | Luồng gộp đặt các trial Pro `$0` trước + SKU Ultra trả phí đã chọn ở cuối; **Legacy steps  +** bắt đầu từ **30 GB + Gmail Add-on**, đổi Gmail Add-on thành **Ultra**, rồi gỡ **30 GB** | Quét thông tin ưu đãi dùng thử Pro và hiển thị lựa chọn |
-| Số tiền cần có | Phí đăng ký thật. Luồng gộp thu toàn bộ giá Ultra hằng tháng ngay hôm nay; gói Plan A ban đầu theo tài liệu là US$3.08, như nêu ở đầu README này | Google quyết định giá và yêu cầu xác minh thẻ; kiểm tra trang thanh toán chính thức |
+| Số tiền cần có | Giá ghi nhận: US$99.99 + thuế (20 TB) hoặc US$199.99 + thuế (30 TB); số tiền thực tế và điều kiện gia hạn do Google Play quyết định. US$3.08 chỉ áp dụng gói ban đầu của Plan A cũ. | Google quyết định giá và yêu cầu xác minh thẻ; kiểm tra trang thanh toán chính thức |
 | Trước khi thanh toán | Hộp thoại duyệt riêng (hiển thị các mục, giá và cảnh báo) cho mỗi lần thanh toán | Hiển thị ưu đãi với Continue và Cancel; Google One và Google Pay trên Android có thể bị đóng |
 | Xác nhận cuối | Bạn xác nhận trong Google Play | Continue yêu cầu mở trang thanh toán trên Android; kiểm tra điều khoản thực tế trước khi xác nhận. Công cụ không tự xác nhận đăng ký |
 | Tài khoản | Đọc tài khoản Play đang hoạt động; Plan A Step 3–4 cần giao dịch khớp trước đó | Google quyết định điều kiện ưu đãi |
