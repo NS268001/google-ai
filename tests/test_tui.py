@@ -3,10 +3,11 @@ import asyncio
 import json
 import os
 from pathlib import Path
+import subprocess
 import tempfile
 import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 from tui_core import (
     Outcome, cli_issue_outcome, command_for_step, mask_email, needs_setup, outcome_for_stage,
@@ -16,6 +17,71 @@ from tui_core import (
 
 
 class CoreTests(unittest.TestCase):
+    def test_toolkit_version_identifies_exact_tags_and_untagged_builds(self):
+        from tui_core import ToolkitBuild, toolkit_build
+
+        commit = "abc1234" + "0" * 33
+        with tempfile.TemporaryDirectory() as directory:
+            repo = Path(directory)
+            with patch("tui_core.subprocess.run") as run:
+                self.assertEqual(toolkit_build(repo), ToolkitBuild("unknown"))
+                run.assert_not_called()
+                (repo / ".git").touch()
+                run.return_value.stdout = f"{commit}\nHEAD -> refs/heads/dev, tag: refs/tags/2.0.0-rc.1"
+                self.assertEqual(toolkit_build(repo), ToolkitBuild("v2.0.0-rc.1", commit, True))
+                run.return_value.stdout = f"{commit}\nHEAD -> refs/heads/2.0.0, tag: refs/tags/preview"
+                self.assertEqual(toolkit_build(repo), ToolkitBuild("dev-abc1234", commit, True))
+                run.side_effect = [
+                    subprocess.CompletedProcess([], 0, f"{commit}\nHEAD -> refs/heads/main"),
+                    subprocess.CompletedProcess([], 0, "1.3.0\n"),
+                ]
+                self.assertEqual(toolkit_build(repo), ToolkitBuild("v1.3.0+abc1234", commit, True))
+                self.assertEqual(run.call_args.args[0][-1], commit)
+                run.side_effect = [
+                    subprocess.CompletedProcess([], 0, f"{commit}\nHEAD -> refs/heads/main"),
+                    subprocess.CalledProcessError(128, "git describe"),
+                ]
+                self.assertEqual(toolkit_build(repo), ToolkitBuild("main-abc1234", commit, True))
+                run.side_effect = FileNotFoundError
+                self.assertEqual(toolkit_build(repo), ToolkitBuild("unknown", checkout=True))
+
+    def test_update_check_compares_startup_checkout_to_current_main(self):
+        from tui_core import ToolkitBuild, UpdateStatus, check_toolkit_update
+
+        repo = Path("fixture")
+        current, main = "a" * 40, "b" * 40
+        build = ToolkitBuild(current[:7], current, True)
+        with patch("tui_core._github_json", return_value={"object": {"sha": main}}) as github:
+            for counts, expected in (
+                ("0 4", UpdateStatus("Update available: 4 commits behind main", True)),
+                ("2 4", UpdateStatus("Branch differs from main: 4 missing, 2 local", True)),
+                ("2 0", UpdateStatus("Includes main plus 2 local commits")),
+            ):
+                with self.subTest(counts=counts), patch("tui_core._git_output", side_effect=["false", counts]) as git:
+                    self.assertEqual(check_toolkit_update(repo, build), expected)
+                    git.assert_called_with(repo, "rev-list", "--left-right", "--count", f"{current}...{main}")
+            github.assert_called_with("git/ref/heads/main")
+
+        with patch("tui_core._git_output", return_value="true"), patch("tui_core._github_json", side_effect=[
+            {"object": {"sha": main}}, {"behind_by": 0, "ahead_by": 4},
+        ]) as github:
+            self.assertTrue(check_toolkit_update(repo, build).notice)
+            github.assert_called_with(f"compare/{current}...{main}?per_page=1")
+
+        with patch("tui_core._github_json", side_effect=OSError):
+            self.assertEqual(check_toolkit_update(repo, build), UpdateStatus("Could not check for updates"))
+
+    def test_update_check_compares_archive_release_versions_numerically(self):
+        from tui_core import ToolkitBuild, check_toolkit_update
+
+        with patch("tui_core._github_json", return_value={"tag_name": "1.10.0"}) as github:
+            for version, needs_update in (
+                ("v1.9.0", True), ("v1.10.0-rc.1", True), ("v1.10.0", False), ("v1.11.0", False),
+            ):
+                with self.subTest(version=version):
+                    self.assertEqual(check_toolkit_update(Path("fixture"), ToolkitBuild(version)).notice, needs_update)
+            github.assert_called_with("releases/latest")
+
     def test_structured_cli_error_shows_actionable_failure(self):
         result = cli_issue_outcome(["Device emulator-5554", "EPLUS_ISSUE:app_missing"], 1)
         self.assertEqual(result.code, "app_missing")
@@ -487,14 +553,16 @@ class TextualSmokeTests(unittest.IsolatedAsyncioTestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
 
-    async def test_header_clock_shows_local_time_and_utc_offset(self):
+    async def test_header_clock_shows_local_date_time_and_utc_offset(self):
         from datetime import datetime, timedelta, timezone
         from tui import GoogleAITUI, LocalClock
+        from tui_core import ToolkitBuild
 
         local_zone = timezone(timedelta(hours=7))
-        for size in ((58, 20), (90, 20), (110, 35)):
+        for size in ((44, 20), (58, 20), (77, 20), (78, 20), (90, 20), (110, 35)):
             with self.subTest(size=size), tempfile.TemporaryDirectory() as directory:
-                app = GoogleAITUI(repo=Path(directory))
+                with patch("tui.toolkit_build", return_value=ToolkitBuild("v2.0.0")):
+                    app = GoogleAITUI(repo=Path(directory))
                 with patch("tui.datetime") as host_time:
                     host_time.now.return_value.astimezone.return_value = datetime(
                         2026, 11, 25, 23, 59, 59, tzinfo=local_zone,
@@ -502,17 +570,28 @@ class TextualSmokeTests(unittest.IsolatedAsyncioTestCase):
                     async with app.run_test(size=size) as pilot:
                         await pilot.pause()
                         clock = app.query_one(LocalClock)
-                        self.assertEqual(str(clock.render()), "23:59:59 UTC+07:00")
+                        self.assertEqual(str(clock.render()), "25/11/2026 23:59:59 UTC+07:00")
                         self.assertGreaterEqual(clock.region.width, len(str(clock.render())))
-                        self.assertLessEqual(app.query_one("#dashboard_title").region.right, clock.region.x)
+                        title = app.query_one("#dashboard_title")
+                        self.assertEqual(str(title.render()), "ePlus AI Toolkit · v2.0.0")
+                        self.assertEqual(app.title, str(title.render()))
+                        self.assertGreaterEqual(title.region.width, len(str(title.render())))
+                        if size[0] < 57:
+                            self.assertEqual(title.region.bottom, clock.region.y)
+                        else:
+                            self.assertLessEqual(title.region.right, clock.region.x)
                         link = app.query_one("#play_subscriptions")
-                        self.assertLessEqual(clock.region.right, link.region.x)
+                        if size[0] < 78:
+                            self.assertEqual(link.region.y, clock.region.bottom)
+                        else:
+                            self.assertEqual(link.region.y, clock.region.y)
+                            self.assertLessEqual(clock.region.right, link.region.x)
                         self.assertLessEqual(link.region.right, size[0])
                         host_time.now.return_value.astimezone.return_value = datetime(
                             2026, 11, 26, tzinfo=local_zone,
                         )
                         clock.update_time()
-                        self.assertEqual(str(clock.render()), "00:00:00 UTC+07:00")
+                        self.assertEqual(str(clock.render()), "26/11/2026 00:00:00 UTC+07:00")
 
     async def test_mode_refresh_ignores_unmounted_widgets(self):
         from tui import GoogleAITUI
@@ -1023,42 +1102,87 @@ class TextualSmokeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(GoogleAITUI.TITLE, "ePlus AI Toolkit")
         self.assertEqual(GoogleAITUI.SUB_TITLE, "ePlus.DEV")
 
-    async def test_telegram_support_channel_is_clickable(self):
-        from textual.widgets import Link, Static
+    async def test_footer_groups_controls_left_and_support_links_right(self):
+        from textual.widgets import Button, Link, RichLog
         from tui import GoogleAITUI
 
-        for size in ((110, 35), (90, 20)):
+        for size in ((110, 35), (90, 20), (67, 20), (58, 20), (44, 20)):
             with self.subTest(size=size), tempfile.TemporaryDirectory() as directory:
                 app = GoogleAITUI(repo=Path(directory))
-                with patch("tui.subprocess.Popen") as launch:
+                with patch("tui.subprocess.Popen") as launch, patch.object(app, "open_url") as open_url:
                     async with app.run_test(size=size) as pilot:
                         await pilot.pause()
-                        channel = app.query_one("#support_link", Link)
-                        self.assertEqual(channel.url, "https://t.me/eplus_news")
-                        self.assertTrue(channel.display)
-                        self.assertGreater(channel.region.width, 8)
-                        self.assertIn("Support:", channel.text)
-                        self.assertEqual(channel.region.bottom, size[1])
-                        self.assertEqual(channel.region.right, size[0] - 1)
+                        footer = app.query_one("#dashboard_footer")
+                        actions = list(footer.query_one("#footer_actions").children)
+                        self.assertEqual([widget.id for widget in actions],
+                                         ["debug", "footer_run", "exit"])
+                        support = footer.query_one("#footer_support")
+                        channel = support.query_one("#announcements_link", Link)
+                        chat = support.query_one("#chat_link", Link)
+                        self.assertEqual((channel.text, channel.url),
+                                         ("Announcements", "https://t.me/eplus_news"))
+                        self.assertEqual((chat.text, chat.url),
+                                         ("Group Chat", "https://t.me/+Qhyc6jQvh0xlYjI1"))
+                        self.assertEqual(chat.region.right, footer.content_region.right)
+                        self.assertEqual(chat.region.bottom, size[1])
+                        if size[0] < 67:
+                            self.assertEqual(actions[-1].region.bottom, channel.region.y)
+                        else:
+                            self.assertEqual(actions[-1].region.y, channel.region.y)
+                            self.assertLess(actions[-1].region.right, support.region.x)
+                        for widget in actions:
+                            self.assertTrue(footer.content_region.contains_region(widget.region))
+                        for left, right in zip(actions, actions[1:]):
+                            self.assertEqual(right.region.x - left.region.right, 1)
+                        debug = footer.query_one("#debug", Button)
+                        self.assertEqual(str(debug.label), "D Debug")
+                        await pilot.click("#debug")
+                        self.assertTrue(app.query_one("#debug_log", RichLog).display)
+                        await pilot.press("d")
+                        self.assertFalse(app.query_one("#debug_log", RichLog).display)
+                        self.assertEqual(str(debug.label), "D Debug")
+                        self.assertTrue(await pilot.click("#announcements_link"))
+                        chat.focus()
+                        await pilot.press("enter")
+                        self.assertEqual(open_url.call_args_list, [call(channel.url), call(chat.url)])
                     launch.assert_not_called()
 
-    async def test_github_credits_are_clickable_links(self):
-        from textual.widgets import Link
+    async def test_update_status_is_shown_without_disabling_run_controls(self):
+        from textual.widgets import Button
+        from tui import GoogleAITUI
+        from tui_core import ToolkitBuild, UpdateStatus
+
+        build = ToolkitBuild("aaaaaaa", "a" * 40, True)
+        status = UpdateStatus("Update available: 4 commits behind main", True)
+        with tempfile.TemporaryDirectory() as directory, patch("tui.toolkit_build", return_value=build):
+            app = GoogleAITUI(repo=Path(directory), startup_probe=True)
+            with patch("tui.check_toolkit_update", return_value=status) as check, patch.object(app, "notify") as notify:
+                async with app.run_test(size=(90, 20)):
+                    await app.workers.wait_for_complete()
+                    check.assert_called_once_with(app.repo, build)
+                    self.assertEqual(str(app.update_status.render()), status.message)
+                    notify.assert_any_call(status.message, title="Toolkit update")
+                    self.assertFalse(app.query_one("#quickstart", Button).disabled)
+
+    async def test_settings_reload_is_visible_without_help_or_credit_row(self):
+        import sys
+        from textual.widgets import Button
         from tui import GoogleAITUI
 
-        with tempfile.TemporaryDirectory() as directory:
-            app = GoogleAITUI(repo=Path(directory))
-            with patch("tui.subprocess.Popen") as popen:
-                async with app.run_test(size=(110, 35)):
-                    self.assertEqual(
-                        app.query_one("#original_author", Link).url,
-                        "https://github.com/gylive",
-                    )
-                    self.assertEqual(
-                        app.query_one("#maintainer", Link).url,
-                        "https://github.com/hoangsvit",
-                    )
-                popen.assert_not_called()
+        for size in ((44, 20), (90, 20), (110, 35)):
+            with self.subTest(size=size), tempfile.TemporaryDirectory() as directory:
+                app = GoogleAITUI(repo=Path(directory))
+                with patch("tui.os.execv") as restart:
+                    async with app.run_test(size=size) as pilot:
+                        self.assertFalse(app.query("#nav_help, #credit"))
+                        await pilot.press("?")
+                        self.assertFalse(app.query("#nav_help, #credit"))
+                        reload = app.query_one("#settings_group #reload", Button)
+                        self.assertTrue(reload.visible)
+                        self.assertTrue(await pilot.click("#reload"))
+                        restart.assert_called_once_with(
+                            sys.executable, [sys.executable, str(app.repo / "tui.py")],
+                        )
 
     async def test_play_subscriptions_link_is_visible_and_opens_on_request(self):
         from textual.widgets import Link
@@ -1072,7 +1196,7 @@ class TextualSmokeTests(unittest.IsolatedAsyncioTestCase):
                     async with app.run_test(size=size) as pilot:
                         await pilot.pause()
                         link = app.query_one("#play_subscriptions", Link)
-                        support = app.query_one("#support_link", Link)
+                        support = app.query_one("#announcements_link", Link)
                         self.assertEqual(link.url, url)
                         self.assertLess(link.region.y, support.region.y)
                         self.assertLessEqual(link.region.right, size[0])
@@ -1263,7 +1387,7 @@ class TextualSmokeTests(unittest.IsolatedAsyncioTestCase):
                     app._start(3, True)
                     self.assertIsNone(app._verified_account)
 
-    async def test_busy_state_locks_run_controls_but_keeps_help_available(self):
+    async def test_busy_state_locks_run_and_reload_but_keeps_debug_available(self):
         from textual.widgets import Button, Select
         from tui import GoogleAITUI
         with tempfile.TemporaryDirectory() as directory:
@@ -1274,7 +1398,7 @@ class TextualSmokeTests(unittest.IsolatedAsyncioTestCase):
                     self.assertTrue(app.query_one("#run", Button).disabled)
                     self.assertTrue(app.query_one("#step", Select).disabled)
                     self.assertTrue(app.query_one("#quickstart", Button).disabled)
-                    self.assertFalse(app.query_one("#nav_help", Button).disabled)
+                    self.assertTrue(app.query_one("#reload", Button).disabled)
                     self.assertFalse(app.query_one("#debug", Button).disabled)
                     self.assertTrue(app.query_one("#stop", Button).display)
 
