@@ -132,3 +132,49 @@ def load_catalog(path: Path | str = CATALOG_PATH) -> SkuCatalog:
 
 
 CATALOG = load_catalog()
+
+
+def display_plan_name(product: str) -> str:
+    """Use catalog-backed names only. Preserve unknown SKU identity."""
+    for label, sku in CATALOG.ultra_monthly_products.items():
+        if product == sku:
+            return f"Google AI Ultra · {label}"
+    if product in CATALOG.pro_trial_products:
+        return "Google AI Pro"
+    if product == CATALOG.plan_a_base:
+        return "Google One · 30 GB"
+    if product == CATALOG.plan_a_gmail_addon:
+        return "Gmail Add-on"
+    if isinstance(product, str) and SKU_RE.fullmatch(product):
+        return f"Unknown Google One plan · {product}"
+    return "Unknown Google One plan"
+
+
+def adaptive_plan_labels(entries: list[tuple[str, str, str, str, str]]) -> list[str]:
+    """Display-only labels: (name, visible context, SKU, base plan ID, offer ID).
+
+    Context is information already shown separately, e.g. period or price.
+    Add identifiers only for collisions; never merge or reorder entries.
+    Identical identities intentionally stay identical: a label cannot invent a
+    distinct purchasable offer. Callers retain the original selection values.
+    """
+    from collections import Counter
+
+    def safe_id(value: str) -> str:
+        return value if isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9._:() ,+\-]{1,160}", value) else ""
+
+    names = Counter((name, context) for name, context, _, _, _ in entries)
+    products = Counter((name, context, sku) for name, context, sku, _, _ in entries)
+    plans = Counter((name, context, sku, base) for name, context, sku, base, _ in entries)
+    result = []
+    for name, context, sku, base, offer in entries:
+        label = name
+        if names[name, context] > 1:
+            if safe_id(sku) and not label.endswith(sku):
+                label += f" · {sku}"
+            if products[name, context, sku] > 1 and safe_id(base):
+                label += f" · Plan: {base}"
+            if products[name, context, sku] > 1 and plans[name, context, sku, base] > 1 and safe_id(offer):
+                label += f" · Offer: {offer}"
+        result.append(label)
+    return result
