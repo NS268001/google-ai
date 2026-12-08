@@ -34,6 +34,7 @@ from pro_trials import PRO_PRODUCTS  # noqa: E402
 SCAN_MARKER = "EPLUS_PRO_STACK:"
 LAUNCHED_MARKER = "EPLUS_PRO_STACK_LAUNCHED"
 CHANGED_MARKER = "EPLUS_PRO_STACK_CHANGED"
+NOT_OPENED_MARKER = "EPLUS_PRO_STACK_NOT_OPENED"
 MAX_TRIALS = len(PRO_PRODUCTS)
 
 _PERIOD_RE = re.compile(r"P(?:(\d+)Y)?(?:(\d+)M)?(?:(\d+)W)?(?:(\d+)D)?")
@@ -166,6 +167,7 @@ def run(serial: str, account: str, *, launch: bool = False,
     if prepare is not None:
         prepare(serial)
     print(f"Querying {len(PRO_PRODUCTS)} Google AI Pro product IDs for zero-price first phases...")
+    launch_started = False
     try:
         with bridge_factory(serial, account) as bridge:
             trials = select_free_trials(bridge.query(list(PRO_PRODUCTS)))
@@ -188,6 +190,7 @@ def run(serial: str, account: str, *, launch: bool = False,
                       "No checkout was opened. Scan again and review the new list.")
                 return 2
             selected = [item for item in trials if item["product"] in approved]
+            launch_started = True
             result = bridge.launch(build_launch_message(selected)) or {}
             if result.get("code") not in (0, "0"):
                 print("[X] Google Play did not open the checkout. No checkout was opened.")
@@ -196,6 +199,8 @@ def run(serial: str, account: str, *, launch: bool = False,
             print(f"Checkout opened on Android with {len(selected)} stacked offers.")
             return 0
     except Exception as exc:  # The engine raises StateError with user-safe text.
+        if launch and not launch_started:
+            print(NOT_OPENED_MARKER)
         name = type(exc).__name__
         detail = str(exc) if name in {"StateError", "UserAborted"} else "unexpected engine error"
         print(f"[X] Pro trial stacking stopped: {detail}")

@@ -91,7 +91,10 @@ def locate_adb(platform_name: str | None = None) -> str | None:
             Path("C:/Program Files (x86)/Netease/MuMuPlayer-12.0/shell/adb.exe"),
             Path("D:/Program Files/Netease/MuMu/nx_main/adb.exe"),
             Path("D:/Program Files/Netease/MuMu/nx_device/12.0/shell/adb.exe"),
+            Path("C:/Program Files/Netease/MuMu/nx_device/12.0/shell/adb.exe"),
             Path("C:/Program Files/Netease/MuMu/nx_main/adb.exe"),
+            Path("C:/Program Files/LDPlayer/LDPlayer9/adb.exe"),
+            Path("D:/Program Files/LDPlayer/LDPlayer9/adb.exe"),
             Path(os.environ.get("PROGRAMFILES") or "C:/Program Files")
             / "Netease/MuMu Player 12/shell/adb.exe",
         ]
@@ -113,6 +116,19 @@ def _run(adb: str, args: list[str]):
         )
     except (OSError, subprocess.TimeoutExpired):
         return None
+
+
+def play_store_major_version(adb: str, serial: str) -> tuple[int | None, str]:
+    """Read Google Play Store (major, versionName) from dumpsys without side effects."""
+    if not adb or not serial:
+        return None, ""
+    response = _run(adb, ["-s", serial, "shell", "dumpsys", "package", GOOGLE_PLAY])
+    if response is None or response.returncode != 0:
+        return None, ""
+    match = re.search(r"versionName=([0-9]+)(?:\.[0-9A-Za-z._-]+)?", response.stdout or "")
+    if not match:
+        return None, ""
+    return int(match.group(1)), match.group(0).split("=", 1)[1]
 
 
 def open_google_one_listing(expected_serial: str = "") -> str:

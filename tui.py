@@ -32,12 +32,15 @@ from tui_core import STAGES, Outcome, UpdateStatus, check_toolkit_update, toolki
     command_for_step, mask_email, account_picker_options, redact_diagnostic, \
     needs_setup, outcome_for_stage, read_fresh_report, cli_issue_outcome, \
     readable_issue_line, report_summary, safe_launch_diagnostic, validate_step, \
-    offer_list_state, pro_scan_is_partial, parse_pro_stack_scan, filter_pro_offer_review, PRO_15_MONTH_PRODUCT, PRO_STACK_LAUNCHED_MARKER, PRO_STACK_CHANGED_MARKER
+    offer_list_state, pro_scan_is_partial, parse_pro_stack_scan, filter_pro_offer_review, PRO_15_MONTH_PRODUCT, \
+    PRO_STACK_SCAN_MARKER, PRO_STACK_LAUNCHED_MARKER, PRO_STACK_CHANGED_MARKER, PRO_STACK_NOT_OPENED_MARKER
 from device_diagnostics import (
     ConnectionDiagnosis, ConnectionStatus, inspect_connection, locate_adb, open_google_one_listing, poll_connection,
 )
-from ultra_upgrade import review_dates
-from device_diagnostics import open_google_one_app
+from ultra_upgrade import (
+    UPGRADE_AFTER_LAUNCH, UPGRADE_CHANGED, UPGRADE_LAUNCHED, UPGRADE_SCAN,
+    parse_upgrade_scan, upgrade_approval_digest, upgrade_review_text,
+)
 from stage_history import latest_history, read_history, record_history
 from ultra_checkout import parse_scan, approval_digest, review_text, LAUNCHED, CHANGED, ULTRA, ULTRA_LABELS, AFTER_LAUNCH
 
@@ -284,118 +287,116 @@ class SetupNotice(ModalScreen[None]):
         self.dismiss(None)
 
 
-class UltraUpgradeGuide(ModalScreen[None]):
-    """Review observed subscription dates and open Google's official app."""
+class ProToUltraReview(ModalScreen[tuple[str, str, str] | None]):
+    """Review an active Pro subscription and Ultra quote before mode-5 upgrade checkout."""
 
-    BINDINGS = [("escape", "dismiss_guide", "Close")]
+    BINDINGS = [("escape", "cancel_upgrade", "Cancel")]
     CSS = """
-    UltraUpgradeGuide { align: center middle; }
-    #upgrade_guide_card { width: 74; max-width: 94%; height: 90%;
-                          padding: 1 2; background: #15243a; border: round #3d6383; }
-    #upgrade_guide_scroll { height: 1fr; min-height: 0; overflow-y: auto; }
-    #upgrade_guide_scroll Static { height: auto; margin-bottom: 1; }
-    #upgrade_guide_scroll Link { height: auto; margin-bottom: 1; }
-    #upgrade_guide_scroll Input, #upgrade_guide_scroll Select { margin-bottom: 1; }
-    #upgrade_guide_scroll Button { width: 100%; }
-    #upgrade_guide_close { width: 100%; height: 3; min-height: 3; dock: bottom; }
+    ProToUltraReview { align: center middle; background: #070d19 75%; }
+    #pro_ultra_card {
+        width: 76; max-width: 95%; height: 92%; max-height: 30;
+        padding: 1 2; background: #15243a; border: round #3d6383;
+    }
+    #pro_ultra_title { text-style: bold; color: #ebf5ff; margin-bottom: 1; }
+    #pro_ultra_scroll { height: 1fr; min-height: 2; overflow-y: auto; }
+    #pro_ultra_scroll Static { height: auto; margin-bottom: 1; }
+    #pro_ultra_scroll Select { margin-bottom: 1; }
+    #pro_ultra_summary { color: #c9d8e8; }
+    #pro_ultra_actions { height: 3; min-height: 3; dock: bottom; align-horizontal: right; }
+    #pro_ultra_actions Button { margin-left: 1; }
     """
 
-    def __init__(self, serial: str = "") -> None:
+    def __init__(self, scan_data: dict, account: str, *, preferred_product: str = "") -> None:
         super().__init__()
-        self.serial = serial
-        self.opening = False
+        self.scan_data = scan_data
+        self.account = account
+        self.eligible_sources = [s for s in scan_data["sources"] if s["eligible"]]
+        self.ineligible_sources = [s for s in scan_data["sources"] if not s["eligible"]]
+        self.ultra_offers = list(scan_data["ultra_offers"])
+        self.play_store_warning = scan_data.get("play_store_warning", "")
+        offer_products = [u["product"] for u in self.ultra_offers]
+        self.default_target = preferred_product if preferred_product in offer_products else offer_products[0]
 
     def compose(self) -> ComposeResult:
-        with Vertical(id="upgrade_guide_card"):
-            with VerticalScroll(id="upgrade_guide_scroll"):
-                yield Static("Upgrade existing Pro", classes="section")
-                yield Static("Verify the active account and Pro plan in Google One first. "
-                             "Enter dates shown by Google; this review does not read private "
-                             "subscription data or confirm eligibility.", markup=False)
-                yield Button("Open Google One on Android", id="upgrade_open_app", variant="primary")
-                yield Static("", id="upgrade_app_status", markup=False)
-                yield Link("Inspect subscription in Google Play",
-                           url="https://play.google.com/store/account/subscriptions",
-                           id="upgrade_inspect_link")
-                yield Static("Pro expiry / renewal date (YYYY-MM-DD)", markup=False)
-                yield Input(placeholder="YYYY-MM-DD", id="upgrade_pro_end")
-                yield Static("Target plan (availability must be verified in Google One)", markup=False)
-                yield Select([("Ultra 20 TB", "20"), ("Ultra 30 TB", "30")],
-                             value="30", allow_blank=False, id="upgrade_target")
-                yield Static("Amount due today (as shown by Google; optional)", markup=False)
-                yield Input(placeholder="Amount and currency", id="upgrade_due")
-                yield Static("Quoted next charge date (optional)", markup=False)
-                yield Input(placeholder="YYYY-MM-DD", id="upgrade_next_charge")
-                yield Button("Review entered details", id="upgrade_review")
-                yield Static("", id="upgrade_review_result", markup=False)
-                yield Static("Use Google's own plan-change screen to select the target and review "
-                             "today's charge, any credit and renewal terms. Confirm only there. "
-                             "Stop if Google rejects eligibility. No conversion, refund or activation "
-                             "is guaranteed.", markup=False)
-                yield Link("Review Google One plans",
-                           url="https://one.google.com/about/plans",
-                           id="upgrade_plans_link")
-            yield Button("Close", id="upgrade_guide_close", variant="primary")
-
-    @on(Button.Pressed, "#upgrade_review")
-    def review(self) -> None:
-        result = self.query_one("#upgrade_review_result", Static)
-        try:
-            remaining, quoted = review_dates(
-                self.query_one("#upgrade_pro_end", Input).value,
-                self.query_one("#upgrade_next_charge", Input).value,
+        source_options = [
+            (
+                ", ".join(row["products"]) + (f" ({row['purchased_at']})" if row.get("purchased_at") else ""),
+                row["source_product"],
             )
-        except ValueError as exc:
-            result.update(str(exc))
+            for row in self.eligible_sources
+        ]
+        target_options = [
+            (
+                f"Ultra {row['label']} ({row['product']}) · {row['phases'][0]['formatted']} / mo",
+                row["product"],
+            )
+            for row in self.ultra_offers
+        ]
+        with Vertical(id="pro_ultra_card"):
+            yield Static("Review Pro → Ultra upgrade (paid)", id="pro_ultra_title", markup=False)
+            with VerticalScroll(id="pro_ultra_scroll", can_focus=True):
+                yield Static("Active Pro subscription to replace", markup=False)
+                yield Select(source_options, value=self.eligible_sources[0]["source_product"],
+                             allow_blank=False, id="pro_ultra_source")
+                yield Static("Target Ultra plan", markup=False)
+                yield Select(target_options, value=self.default_target,
+                             allow_blank=False, id="pro_ultra_target")
+                yield Static("", id="pro_ultra_summary", markup=False)
+            with Horizontal(id="pro_ultra_actions"):
+                yield Button("Cancel", id="pro_ultra_cancel")
+                yield Button("Continue", id="pro_ultra_continue", variant="warning")
+
+    def on_mount(self) -> None:
+        self._refresh_summary()
+
+    @on(Select.Changed, "#pro_ultra_source")
+    @on(Select.Changed, "#pro_ultra_target")
+    def selection_changed(self) -> None:
+        self._refresh_summary()
+
+    def _selected_pair(self) -> tuple[dict, dict] | None:
+        source_id = self.query_one("#pro_ultra_source", Select).value
+        target_id = self.query_one("#pro_ultra_target", Select).value
+        source = next((row for row in self.eligible_sources if row["source_product"] == source_id), None)
+        ultra = next((row for row in self.ultra_offers if row["product"] == target_id), None)
+        return (source, ultra) if source is not None and ultra is not None else None
+
+    def _refresh_summary(self) -> None:
+        pair = self._selected_pair()
+        continue_button = self.query_one("#pro_ultra_continue", Button)
+        summary = self.query_one("#pro_ultra_summary", Static)
+        if pair is None:
+            continue_button.disabled = True
+            summary.update("Select an eligible Pro subscription and target Ultra plan.")
             return
-        tier = self.query_one("#upgrade_target", Select).value
-        due = self.query_one("#upgrade_due", Input).value.strip()[:80] or "Not entered"
-        quoted_text = "Not entered" if quoted is None else f"{quoted} calendar days"
-        result.update(f"User-entered review (not verified by toolkit): Pro remaining: {remaining} days. "
-                      f"Target: Ultra {tier} TB. Due today: {due}. "
-                      f"Quoted next charge in: {quoted_text}. "
-                      "Check all terms in Google One before confirming.")
+        source, ultra = pair
+        continue_button.disabled = False
+        text = upgrade_review_text(
+            source, ultra, self.account, play_store_warning=self.play_store_warning,
+        )
+        if self.ineligible_sources:
+            skipped = ", ".join(s["source_product"] for s in self.ineligible_sources)
+            text += f"\nSkipped non-upgradable subscription(s): {skipped}"
+        summary.update(text)
 
-    @on(Input.Changed)
-    @on(Select.Changed, "#upgrade_target")
-    def clear_review(self) -> None:
-        if len(self.query("#upgrade_review_result")):
-            self.query_one("#upgrade_review_result", Static).update("")
-
-    @on(Button.Pressed, "#upgrade_open_app")
-    def open_app_pressed(self) -> None:
-        if self.opening:
+    @on(Button.Pressed, "#pro_ultra_continue")
+    def continue_pressed(self) -> None:
+        pair = self._selected_pair()
+        if pair is None or self.query_one("#pro_ultra_continue", Button).disabled:
             return
-        self.opening = True
-        self.query_one("#upgrade_open_app", Button).disabled = True
-        self.query_one("#upgrade_app_status", Static).update("Opening official Google One app...")
-        self.open_app_worker()
+        source, ultra = pair
+        self.dismiss((
+            source["source_product"],
+            ultra["product"],
+            upgrade_approval_digest(source["products"], ultra),
+        ))
 
-    @work(thread=True, exclusive=True)
-    def open_app_worker(self) -> None:
-        try:
-            status = open_google_one_app(self.serial)
-        except (OSError, RuntimeError, ValueError):
-            status = "launch_failed"
-        self.app.call_from_thread(self.app_opened, status)
+    @on(Button.Pressed, "#pro_ultra_cancel")
+    def cancel_pressed(self) -> None:
+        self.action_cancel_upgrade()
 
-    def app_opened(self, status: str) -> None:
-        messages = {
-            "opened": "Google One opened. Confirm the account and navigate to Change plan on Android.",
-            "missing_adb": "ADB not found. Connect Android or open Google One manually.",
-            "device_offline": "Selected Android device is offline.",
-            "multiple_devices": "More than one Android device. Select the intended account/device first.",
-            "app_unavailable": "Google One is not installed or enabled on the device.",
-        }
-        self.opening = False
-        self.query_one("#upgrade_open_app", Button).disabled = False
-        self.query_one("#upgrade_app_status", Static).update(
-            messages.get(status, "Could not open Google One. Open it manually."))
-
-    @on(Button.Pressed, "#upgrade_guide_close")
-    def action_dismiss_guide(self) -> None:
-        if not self.opening:
-            self.dismiss(None)
+    def action_cancel_upgrade(self) -> None:
+        self.dismiss(None)
 
 
 class MissingAppNotice(SetupNotice):
@@ -687,7 +688,7 @@ class GoogleAITUI(App[None]):
     #progress Static { width: 1fr; height: 1; content-align: center middle; color: #aabfd0; }
     #progress .running { background: #103b43; color: #59e2ee; text-style: bold; }
     #progress .verified { color: #a0e5ca; }
-    #stack_pro_step { width: 18; margin-left: 1; }
+    #stack_pro_step { width: 18; min-width: 0; height: 3; margin-left: 1; }
     #stage_pro, #stage_ultra_direct { height: 1; color: #aabfd0; }
     #stack_pro_label { width: 1fr; height: 3; border: round #557287; padding: 0 1; }
     #history { display: none; }
@@ -716,11 +717,12 @@ class GoogleAITUI(App[None]):
     }
     #ultra_direct_row { height: auto; }
     #ultra_checkout { width: 18; min-width: 0; height: 3; margin-left: 1; }
-    #welcome_panel #ultra_scan_stop {
+    #welcome_panel #ultra_scan_stop, #pro_group #pro_scan_stop {
         display: none; width: 18; min-width: 0; height: 3; margin-left: 1;
         border: round #f29d49; background: #9c4a12; color: #fff8ea; text-style: bold;
     }
-    #welcome_panel #ultra_scan_stop:hover, #welcome_panel #ultra_scan_stop:focus {
+    #welcome_panel #ultra_scan_stop:hover, #welcome_panel #ultra_scan_stop:focus,
+    #pro_group #pro_scan_stop:hover, #pro_group #pro_scan_stop:focus {
         border: round #ffd089; background: #b85816; color: #ffffff;
     }
     #ultra_product { width: 1fr; margin: 0; }
@@ -807,7 +809,7 @@ class GoogleAITUI(App[None]):
     Screen.compact #group_tabs Button { height: 2; min-height: 2; }
     Screen.compact #mode_hint { padding: 0; }
     Screen.compact #quickstart { height: 3; }
-    Screen.tiny #ultra_checkout, Screen.tiny #welcome_panel #ultra_scan_stop { width: 17; }
+    Screen.tiny #ultra_checkout, Screen.tiny #welcome_panel #ultra_scan_stop, Screen.tiny #stack_pro_step, Screen.tiny #pro_group #pro_scan_stop { width: 17; }
     Screen.narrow #form_row { layout: vertical; }
     Screen.stacked-header DashboardHeader { layout: vertical; height: 2; align: right top; }
     Screen.stacked-header #dashboard_info { width: 100%; }
@@ -949,6 +951,7 @@ class GoogleAITUI(App[None]):
                         with Horizontal(id="pro_controls"):
                             yield Static("Scan and review Pro offers", id="stack_pro_label")
                             yield Button("Run this step", id="stack_pro_step", variant="primary")
+                            yield Button("Stop scan", id="pro_scan_stop", variant="warning")
                         yield Static("Pro · Ready", id="stage_pro")
                     with Vertical(id="status_panel"):
                         with Horizontal(id="status_header"):
@@ -1477,9 +1480,7 @@ class GoogleAITUI(App[None]):
 
     @on(Button.Pressed, "#upgrade_existing")
     def upgrade_existing_pressed(self) -> None:
-        if self.busy or self._diagnosing or self._accounts_loading:
-            return
-        self.push_screen(UltraUpgradeGuide(self._selected_account_device or ""))
+        self._start_pro_to_ultra_scan()
 
     @on(Button.Pressed, "#advanced_toggle")
     def advanced_pressed(self) -> None:
@@ -1904,6 +1905,23 @@ class GoogleAITUI(App[None]):
         self._set_message(guidance)
         self.push_screen(SetupNotice(title, guidance))
 
+    _PRO_PRELAUNCH_ISSUES = frozenset({
+        "adb_missing", "checkout_device_mismatch", "device_missing",
+        "device_mismatch", "device_ambiguous", "app_missing",
+        "account_unavailable", "account_mismatch", "account_unverified",
+        "wrong_account", "ui_capture_failed", "app_not_started",
+        "play_store_not_started",
+    })
+
+    @classmethod
+    def _pro_checkout_not_opened(cls, output: str) -> bool:
+        lines = output.splitlines()
+        if (output == "START_FAILED" or PRO_STACK_CHANGED_MARKER in lines
+                or PRO_STACK_NOT_OPENED_MARKER in lines):
+            return True
+        issue = cli_issue_outcome(lines, 1)
+        return issue is not None and issue.code in cls._PRO_PRELAUNCH_ISSUES
+
     def _run_pro_stack_process(self, serial: str, account: str, approved: list[str] | None = None) -> tuple[bool, str]:
         command = [sys.executable, str(self.repo.resolve() / "pro_trial_stack.py"),
                    "--serial", serial, "--account", account]
@@ -1917,9 +1935,25 @@ class GoogleAITUI(App[None]):
             )
         except subprocess.TimeoutExpired:
             return False, "TIMEOUT"
-        except OSError:
+        except OSError as error:
+            try:
+                self.call_from_thread(self._record_internal_diagnostic, safe_launch_diagnostic(error))
+            except RuntimeError:
+                pass
             return False, "START_FAILED"
-        output = (result.stdout or "").strip()
+        stdout = result.stdout or ""
+        stderr = getattr(result, "stderr", "") or ""
+        if stdout or stderr:
+            try:
+                self.call_from_thread(self._record_ultra_output, stdout, stderr, serial)
+            except RuntimeError:
+                pass
+        output = stdout.strip()
+        if result.returncode != 0 and not output and stderr.strip():
+            output = "\n".join(
+                line for line in stderr.splitlines()
+                if line.strip().startswith(("EPLUS_ISSUE:", "[X] "))
+            )
         return result.returncode == 0, output
 
     @work(thread=True, exclusive=True, group="pro-trial-stack")
@@ -1953,13 +1987,15 @@ class GoogleAITUI(App[None]):
         self._refresh_elapsed()
         self.current_step = previous_step
         self._opening_checkout = None
-        self.busy = False
-        self._sync_stop_button()
         if self._exit_after_step:
+            self.busy = False
+            self._sync_stop_button()
             self.exit()
             return False
         for control, disabled in controls:
             control.disabled = disabled
+        self.busy = False
+        self._sync_stop_button()
         self._set_activity("")
         self.query_one("#live_step").display = False
         return True
@@ -2020,9 +2056,9 @@ class GoogleAITUI(App[None]):
                               "yourself. Verify the result in Google Play subscriptions.")
         else:
             self._set_pro_state("Failed")
-            refused = output == "START_FAILED" or PRO_STACK_CHANGED_MARKER in output.splitlines()
+            refused = self._pro_checkout_not_opened(output)
             self._set_status("Pro · Checkout was not opened" if refused else "Pro · Checkout outcome unknown")
-            self._set_message(escape(self._pro_stack_failure(output, launching=True)))
+            self._set_message(escape(self._pro_stack_failure(output, launching=not refused)))
 
     def _set_ultra_state(self, state: str) -> None:
         self.query_one("#stage_ultra_direct", Static).update(f"Ultra · {state}")
@@ -2105,15 +2141,85 @@ class GoogleAITUI(App[None]):
             line = raw.strip()
             if not line:
                 continue
-            if line.startswith("EPLUS_ULTRA_SCAN:"):
-                visible = "Ultra bundle scan completed."
-            elif line == LAUNCHED:
+            if line.startswith(("EPLUS_ULTRA_SCAN:", UPGRADE_SCAN)):
+                visible = "Ultra scan completed."
+            elif line.startswith(PRO_STACK_SCAN_MARKER):
+                visible = "Pro scan completed."
+            elif line in (LAUNCHED, UPGRADE_LAUNCHED):
                 visible = "Ultra checkout launch requested on Android."
-            elif line == CHANGED:
-                visible = "Ultra bundle offers changed since review."
+            elif line == PRO_STACK_LAUNCHED_MARKER:
+                visible = "Pro checkout launch requested on Android."
+            elif line in (CHANGED, UPGRADE_CHANGED):
+                visible = "Ultra offers or subscription changed since review."
+            elif line == PRO_STACK_CHANGED_MARKER:
+                visible = "Pro offers changed since review."
+            elif line == PRO_STACK_NOT_OPENED_MARKER:
+                visible = "Pro checkout was not opened."
             else:
                 visible = redact_diagnostic(readable_issue_line(line), serial, source=raw)
             self._record_internal_diagnostic(visible)
+
+    def _resolve_active_play_profile(self, *, scan_owner: bool = True) -> tuple[str | None, str | None, str | None]:
+        """Look up and validate the active Google Play account and Android serial."""
+        try:
+            raw_profile = self._account_runtime_value(
+                "active-play-profile", self._selected_account_device or "",
+                close_apps=True, scan_owner=scan_owner,
+            )
+        except subprocess.TimeoutExpired:
+            if not self._scan_cancel:
+                self.call_from_thread(self._record_internal_diagnostic,
+                                      "Active Google Play account lookup timed out.")
+                return None, None, "lookup_timeout"
+            raise RuntimeError("profile lookup timeout")
+        except (OSError, RuntimeError, ValueError):
+            if not self._scan_cancel:
+                self.call_from_thread(self._record_internal_diagnostic,
+                                      "Active Google Play account lookup failed.")
+                return None, None, "runtime_lookup_failed"
+            raise RuntimeError("profile lookup failed")
+        if self._scan_cancel:
+            raise RuntimeError("scan stopped")
+        try:
+            profile = json.loads(raw_profile)
+        except ValueError:
+            profile = {}
+        if not isinstance(profile, dict):
+            profile = {}
+        status = profile.get("status")
+        if status != "ready":
+            issue = status if isinstance(status, str) and status else "account_unverified"
+            self.call_from_thread(self._record_internal_diagnostic,
+                                  f"Active Play profile check returned: {issue}")
+            return None, None, issue
+        serial, account = profile.get("serial"), profile.get("account")
+        if (not isinstance(serial, str) or not isinstance(account, str)
+                or not re.fullmatch(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}", account)
+                or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,89}", serial)):
+            return None, None, "account_unverified"
+        account = account.lower()
+        if self._selected_account_device and serial != self._selected_account_device:
+            return None, None, "device_mismatch"
+        if self._selected_account and account != self._selected_account.lower():
+            return None, None, "account_mismatch"
+        return serial, account, None
+
+    def _handle_ultra_profile_issue(self, profile_issue: str) -> None:
+        self._set_ultra_state("Failed")
+        if profile_issue == "device_mismatch":
+            title = "Android device changed"
+            guidance = "Reconnect the selected device before retrying this step. No checkout started."
+        elif profile_issue == "account_mismatch":
+            title = "Google Play is using a different account"
+            guidance = "Switch to the selected profile in Google Play, then retry this step. No checkout started."
+        elif profile_issue == "runtime_lookup_failed":
+            title = "Android device inspection failed"
+            guidance = "Check ADB, the selected emulator and the local Debug log. No checkout started."
+        else:
+            title, guidance = self._profile_failure(profile_issue)
+        self._set_status(title)
+        self._set_message(guidance)
+        self.push_screen(SetupNotice(title, guidance))
 
     @staticmethod
     def _ultra_failure(output: str, *, launching: bool = False) -> tuple[str, str, tuple[str, str] | None]:
@@ -2148,58 +2254,18 @@ class GoogleAITUI(App[None]):
         return ("Ultra · No verified offer",
                 "No checkout opened. Check account, device and availability in Google One.", None)
 
-    @work(thread=True, exclusive=True, group="ultra-bundle-checkout")
-    def run_ultra_checkout(self, serial, account, approved, previous, controls, product) -> None:
+    def _execute_ultra_command(self, script_name: str, extra_args: list[str], *,
+                               scanning: bool, timeout_label: str,
+                               serial: str | None = None, account: str | None = None) -> tuple[bool, str, str | None, str | None, str | None]:
+        """Resolve active Play profile (when scanning) and run an Ultra subprocess."""
         ok, output, profile_issue = False, "", None
-        scanning = approved is None
         try:
             if scanning:
-                try:
-                    raw_profile = self._account_runtime_value(
-                        "active-play-profile", self._selected_account_device or "",
-                        close_apps=True, scan_owner=True)
-                except subprocess.TimeoutExpired:
-                    if not self._scan_cancel:
-                        profile_issue = "lookup_timeout"
-                        self.call_from_thread(self._record_internal_diagnostic,
-                                              "Active Google Play account lookup timed out.")
-                    raise RuntimeError("profile lookup timeout")
-                except (OSError, RuntimeError, ValueError):
-                    if not self._scan_cancel:
-                        profile_issue = "runtime_lookup_failed"
-                        self.call_from_thread(self._record_internal_diagnostic,
-                                              "Active Google Play account lookup failed.")
-                    raise RuntimeError("profile lookup failed")
-                if self._scan_cancel:
-                    raise RuntimeError("scan stopped")
-                try:
-                    profile = json.loads(raw_profile)
-                except ValueError:
-                    profile = {}
-                if not isinstance(profile, dict):
-                    profile = {}
-                status = profile.get("status")
-                if status != "ready":
-                    profile_issue = status if isinstance(status, str) and status else "account_unverified"
-                    self.call_from_thread(self._record_internal_diagnostic,
-                                          f"Active Play profile check returned: {profile_issue}")
-                    raise ValueError("profile not ready")
-                serial, account = profile.get("serial"), profile.get("account")
-                if (not isinstance(serial, str) or not isinstance(account, str)
-                        or not re.fullmatch(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}", account)
-                        or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,89}", serial)):
-                    profile_issue = "account_unverified"
-                    raise ValueError("invalid profile")
-                account = account.lower()
-                if self._selected_account_device and serial != self._selected_account_device:
-                    profile_issue = "device_mismatch"
-                    raise ValueError("device mismatch")
-                if self._selected_account and account != self._selected_account.lower():
-                    profile_issue = "account_mismatch"
-                    raise ValueError("account mismatch")
+                serial, account, profile_issue = self._resolve_active_play_profile(scan_owner=True)
+                if profile_issue is not None:
+                    return False, "", serial, account, profile_issue
             self._last_activity_at = time.monotonic()
-            command = [sys.executable, str(self.repo / "ultra_checkout.py"), "--serial", serial, "--account", account, "--product", product]
-            command += ["--approve", approved] if approved else ["--scan"]
+            command = [sys.executable, str(self.repo / script_name), "--serial", serial, "--account", account, *extra_args]
             try:
                 result = run_child(command, timeout=240, cancellable=scanning,
                                    on_start=self._register_scan_child if scanning else None,
@@ -2220,9 +2286,19 @@ class GoogleAITUI(App[None]):
                     )
         except subprocess.TimeoutExpired:
             output = "TIMEOUT"
-            self.call_from_thread(self._record_internal_diagnostic, "Ultra checkout process timed out.")
+            self.call_from_thread(self._record_internal_diagnostic, f"{timeout_label} timed out.")
         except (OSError, RuntimeError, ValueError, TypeError, AttributeError):
             pass
+        return ok, output, serial, account, profile_issue
+
+    @work(thread=True, exclusive=True, group="ultra-bundle-checkout")
+    def run_ultra_checkout(self, serial, account, approved, previous, controls, product) -> None:
+        scanning = approved is None
+        args = ["--product", product, *(["--approve", approved] if approved else ["--scan"])]
+        ok, output, serial, account, profile_issue = self._execute_ultra_command(
+            "ultra_checkout.py", args, scanning=scanning, timeout_label="Ultra checkout process",
+            serial=serial, account=account,
+        )
         self.call_from_thread(self.ultra_checkout_finished, ok, output, serial, account, approved, previous, controls, product,
                               profile_issue=profile_issue)
 
@@ -2250,21 +2326,7 @@ class GoogleAITUI(App[None]):
                 self._set_message(message)
             return
         if profile_issue is not None:
-            self._set_ultra_state("Failed")
-            if profile_issue == "device_mismatch":
-                title = "Android device changed"
-                guidance = "Reconnect the selected device before retrying this step. No checkout started."
-            elif profile_issue == "account_mismatch":
-                title = "Google Play is using a different account"
-                guidance = "Switch to the selected profile in Google Play, then retry this step. No checkout started."
-            elif profile_issue == "runtime_lookup_failed":
-                title = "Android device inspection failed"
-                guidance = "Check ADB, the selected emulator and the local Debug log. No checkout started."
-            else:
-                title, guidance = self._profile_failure(profile_issue)
-            self._set_status(title)
-            self._set_message(guidance)
-            self.push_screen(SetupNotice(title, guidance))
+            self._handle_ultra_profile_issue(profile_issue)
             return
         rows = parse_scan(output) if ok else None
         if not rows or rows[-1]["product"] != product:
@@ -2287,6 +2349,133 @@ class GoogleAITUI(App[None]):
                 "Open Ultra checkout", "Opening Android checkout (cannot stop mid-launch; Q Quit waits).", ultra=True)
             self.run_ultra_checkout(serial, account, approval_digest(rows), step, locks, product)
         self.push_screen(Approval("Review Ultra checkout (paid)", escape(review_text(rows, mask_email(account)))), confirmed)
+
+    def _start_pro_to_ultra_scan(self) -> None:
+        if self.busy or self._diagnosing or self._accounts_loading:
+            return
+        preferred = self.query_one("#ultra_product", Select).value
+        if preferred not in ULTRA_LABELS:
+            preferred = ULTRA
+        self._set_ultra_state("Scanning")
+        previous, controls = self._lock_pro_controls(
+            "Scan Pro -> Ultra upgrade",
+            "Checking active Play account, existing Pro subscriptions and Ultra quotes. No checkout opened.",
+            ultra=True, scanning=True,
+        )
+        self._begin_scan("Ultra")
+        self.run_ultra_upgrade(None, None, preferred, None, None, previous, controls)
+
+    @work(thread=True, exclusive=True, group="ultra-pro-upgrade")
+    def run_ultra_upgrade(self, serial, account, product, source_product, approved, previous, controls) -> None:
+        scanning = approved is None
+        args = (
+            ["--product", product, "--source-product", source_product, "--approve", approved]
+            if not scanning else ["--scan"]
+        )
+        ok, output, serial, account, profile_issue = self._execute_ultra_command(
+            "ultra_upgrade.py", args, scanning=scanning, timeout_label="Ultra upgrade process",
+            serial=serial, account=account,
+        )
+        self.call_from_thread(
+            self.ultra_upgrade_finished, ok, output, serial, account, product,
+            source_product, approved, previous, controls, profile_issue=profile_issue,
+        )
+
+    def ultra_upgrade_finished(self, ok, output, serial, account, preferred_product,
+                               source_product, approved, previous, controls,
+                               *, profile_issue: str | None = None) -> None:
+        stopped = self._finish_scan() if approved is None else False
+        if not self._end_pro_action(previous, controls):
+            return
+        if stopped:
+            self._scan_stopped("Ultra")
+            return
+        if approved:
+            if ok and UPGRADE_LAUNCHED in output.splitlines():
+                self._set_ultra_state("Completed")
+                self._set_status("Ultra · Upgrade checkout opened")
+                self._set_message(escape(UPGRADE_AFTER_LAUNCH))
+            elif UPGRADE_CHANGED in output.splitlines():
+                self._set_ultra_state("Failed")
+                self._set_status("Ultra · Subscription or price changed")
+                self._set_message("No checkout opened. Scan again and review the updated subscription and Ultra price.")
+            else:
+                self._set_ultra_state("Failed")
+                status, message, _ = self._ultra_failure(output, launching=True)
+                self._set_status(status)
+                self._set_message(message)
+            return
+        if profile_issue is not None:
+            self._handle_ultra_profile_issue(profile_issue)
+            return
+        scan_data = parse_upgrade_scan(output) if ok else None
+        if scan_data is None:
+            self._set_ultra_state("Failed")
+            status, message, notice = self._ultra_failure(output, launching=False)
+            self._set_status(status)
+            self._set_message(message)
+            if notice is not None:
+                self.push_screen(SetupNotice(*notice))
+            return
+
+        sources = scan_data["sources"]
+        eligible = [row for row in sources if row["eligible"]]
+        ultra_offers = scan_data["ultra_offers"]
+        quotes_note = ""
+        if ultra_offers:
+            formatted = ", ".join(
+                f"Ultra {row['label']}: {row['phases'][0]['formatted']}/mo"
+                for row in ultra_offers
+            )
+            quotes_note = f"\n\nObserved Ultra quotes: {formatted}."
+        if not eligible:
+            self._set_ultra_state("Failed")
+            if any(row["reason"] == "already_ultra" for row in sources):
+                title = "Ultra subscription is already active"
+                guidance = "This Google Play account already has an active Ultra subscription." + quotes_note
+            elif any(row["reason"] == "auto_renew_off" for row in sources):
+                title = "Auto-renew is turned off"
+                guidance = ("Google Play cannot prorate-upgrade a Pro subscription when auto-renew is off. "
+                            "Check Google Play subscriptions before retrying.") + quotes_note
+            else:
+                title = "No active Pro subscription found"
+                guidance = ("No active auto-renewing Google One Pro subscription was returned by Google Play "
+                            "for this account.") + quotes_note
+            self._set_status(f"Ultra · {title}")
+            self._set_message(guidance.replace("\n\n", " "))
+            self.push_screen(SetupNotice(title, guidance))
+            return
+        if not ultra_offers:
+            self._set_ultra_state("Failed")
+            title = "No paid monthly Ultra offer"
+            guidance = "Google Play did not return a paid monthly Ultra 20 TB or 30 TB offer on this account."
+            self._set_status(f"Ultra · {title}")
+            self._set_message(guidance)
+            self.push_screen(SetupNotice(title, guidance))
+            return
+
+        self._set_ultra_state("Review")
+        self._set_status("Ultra · Review Pro -> Ultra upgrade")
+        self._set_message("Review your active Pro subscription and Ultra price. Continue opens checkout without tapping Subscribe.")
+
+        def confirmed(selection: tuple[str, str, str] | None) -> None:
+            if not selection or self.busy or self._exit_after_step:
+                self._set_ultra_state("Ready")
+                self._set_status("Ultra · Upgrade cancelled")
+                self._set_message("Review cancelled. No checkout opened.")
+                return
+            chosen_source, chosen_target, digest = selection
+            step, locks = self._lock_pro_controls(
+                "Open Ultra upgrade",
+                "Opening Android upgrade checkout (cannot stop mid-launch; Q Quit waits).",
+                ultra=True,
+            )
+            self.run_ultra_upgrade(serial, account, chosen_target, chosen_source, digest, step, locks)
+
+        self.push_screen(
+            ProToUltraReview(scan_data, mask_email(account), preferred_product=preferred_product),
+            confirmed,
+        )
 
     @on(Button.Pressed, "#quickstart")
     def quickstart_pressed(self) -> None:
@@ -2394,6 +2583,7 @@ class GoogleAITUI(App[None]):
     @on(Button.Pressed, "#stop")
     @on(Button.Pressed, "#ultra_stop")
     @on(Button.Pressed, "#ultra_scan_stop")
+    @on(Button.Pressed, "#pro_scan_stop")
     def stop_pressed(self) -> None:
         if not self.busy:
             return
@@ -2409,38 +2599,52 @@ class GoogleAITUI(App[None]):
         ultra = self.query_one("#ultra_stop", Button)
         ultra_scan = self.query_one("#ultra_scan_stop", Button)
         ultra_checkout = self.query_one("#ultra_checkout", Button)
+        pro_scan = self.query_one("#pro_scan_stop", Button)
         pro_step = self.query_one("#stack_pro_step", Button)
         active = self.busy and self.current_step is not None and self.current_step >= 2
         ultra_scan_active = self.busy and self._scan_kind == "Ultra"
+        pro_scan_active = self.busy and self._scan_kind == "Pro"
         opening = self.busy and self.current_step is None and self._scan_kind is None
         opening_ultra = opening and self._opening_checkout == "Ultra"
         opening_pro = opening and self._opening_checkout == "Pro"
         ultra.display = active
         ultra.disabled = stop.disabled
         ultra.label = stop.label
-        ultra_scan.display = ultra_scan_active
-        ultra_scan.disabled = stop.disabled
-        ultra_scan.label = "Stopping..." if self._scan_cancel else "Stop scan"
+        stop_label = "Stopping..." if self._scan_cancel else "Stop scan"
+        for scan_button, start_button, scan_active, is_opening in (
+            (ultra_scan, ultra_checkout, ultra_scan_active, opening_ultra),
+            (pro_scan, pro_step, pro_scan_active, opening_pro),
+        ):
+            scan_button.display = scan_active
+            scan_button.disabled = stop.disabled
+            scan_button.label = stop_label
+            start_button.display = not scan_active
+            start_button.label = "Opening..." if is_opening else "Run this step"
         self.query_one("#footer_run", Button).display = not self.busy
         self.query_one("#run", Button).display = not active
-        ultra_checkout.display = not ultra_scan_active
-        ultra_checkout.label = "Opening..." if opening_ultra else "Run this step"
-        pro_step.label = "Opening..." if opening_pro else "Run this step"
         self.query_one("#run_row").set_class(active, "stopping")
         self.screen.set_class(active, "ultra-running")
         welcome_open = self.query_one("#welcome_panel").display
+        pro_open = self.query_one("#pro_group").display
         ultra_visible = active and welcome_open and self.advanced_visible
         ultra_scan_visible = ultra_scan_active and welcome_open and not self.advanced_visible
+        pro_scan_visible = pro_scan_active and pro_open
         stop.display = self.busy and (
             (self.current_step is not None and not ultra_visible)
-            or (self._scan_kind is not None and not ultra_scan_visible)
+            or (self._scan_kind is not None and not ultra_scan_visible and not pro_scan_visible)
         )
         if self.is_mounted:
             focused = self.focused
-            if ultra_scan_visible and focused is ultra_checkout:
-                ultra_scan.focus()
-            elif not ultra_scan_active and focused is ultra_scan and welcome_open and not self.advanced_visible and not ultra_checkout.disabled:
-                ultra_checkout.focus()
+            for scan_button, start_button, scan_active, scan_visible, tab_ready in (
+                (ultra_scan, ultra_checkout, ultra_scan_active, ultra_scan_visible, welcome_open and not self.advanced_visible),
+                (pro_scan, pro_step, pro_scan_active, pro_scan_visible, pro_open),
+            ):
+                if scan_visible and focused is start_button:
+                    scan_button.focus()
+                    break
+                if not scan_active and focused is scan_button and tab_ready and not start_button.disabled:
+                    start_button.focus()
+                    break
 
     def _queue_checkout_stop(self) -> None:
         self._stop_after_step = True

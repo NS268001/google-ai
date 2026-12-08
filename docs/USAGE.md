@@ -68,7 +68,7 @@ The action panel fits its controls, and **Live Status** fills the remaining heig
 
 - **Stop check (Steps 0–1):** requests cancellation of the local process tree. Cancellation can fail if a child process is stuck; inspect technical details.
 - **Stop after this step (Steps 2–4)** prevents further stages and lets the current stage finish.
-- **Stop scan (Ultra and Pro tabs):** while **Run this step** is scanning offers (read-only, no checkout), ends the scan process tree (on **Ultra**, **Stop scan** replaces **Run this step** in the plan row, or shows in **Live Status** if you switch tabs; on **Pro**, it shows in **Live Status**). After you approve the review, the button changes to **Opening...** and opening checkout cannot be stopped.
+- **Stop scan (Ultra and Pro tabs):** while **Run this step** is scanning offers (read-only, no checkout), ends the scan process tree (**Stop scan** replaces **Run this step** on the active tab, or shows in **Live Status** if you switch tabs). After you approve the review, the button changes to **Opening...** and opening checkout cannot be stopped.
 - **Exit toolkit / Q** exits immediately while idle, requests cancellation during Steps 0–1 or an Ultra/Pro scan, waits for an Ultra/Pro checkout that is opening, or queues exit after the current paid step during Steps 2–4.
 - **D** toggles the **Debug** log. Opening the log jumps to the latest line and follows new output. **R** runs the action for the active tab. A **Next** button is available only for a reviewable checkout outcome in a guided sequence.
 

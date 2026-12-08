@@ -150,7 +150,7 @@ The `main` branch is the stable entrypoint for Linux. The launcher opens the das
 
 ## Choose a plan — Ultra or Pro
 
-**Already subscribed to Pro?** Use **Ultra → Upgrade existing Pro** for the [official upgrade checklist](docs/ultra-upgrade-research.md). It does not scan or initiate a purchase; check the actual price, eligibility and renewal date in Google One.
+**Already subscribed to Pro?** Click **Ultra → Upgrade existing Pro** ([upgrade guide](docs/ultra-upgrade-research.md)) to scan an active auto-renewing Pro subscription via Google Play Billing (`CHARGE_FULL_PRICE`) and open a reviewed upgrade checkout to Ultra `20 TB` or `30 TB`. No automatic Subscribe tap occurs; confirm the actual charge and extended **Next charge date** in Google Play before subscribing.
 
 The dashboard has **Settings**, **Ultra** and **Pro** tabs. By default, **Ultra** offers a one-shot bundle scan and paid checkout using the plan dropdown (`Ultra 30 TB · g1.ai.pro` or `Ultra 20 TB · g1.20tb.v2`) and **Run this step**, while **Legacy steps  +** reveals the guarded three-step Plan A workflow ([Ultra one-shot bundle guide](docs/ultra-bundle-checkout.md)). The **Pro** tab (`Scan and review Pro offers`) scans zero-price Pro trial offers and displays selection controls; Continue requests an Android checkout, without guaranteeing success.
 
@@ -222,7 +222,7 @@ The dashboard shows a connection notice if Android is unavailable at startup or 
 While a stage is running, **Check Device & Offers**, Run and the step selector are locked so another stage cannot be started. The **Debug** log remains accessible.
 
 - **Stop check (Steps 0–1):** requests cancellation of the local process tree. Cancellation can fail if a child process is stuck; inspect technical details.
-- **Stop scan (Ultra and Pro tabs):** ends the read-only scan process tree while **Run this step** is scanning offers without opening checkout (on **Ultra**, **Stop scan** replaces **Run this step** in the plan row, or shows in **Live Status** when you switch tabs; on **Pro**, it shows in **Live Status**). Once you approve the review, the button shows **Opening...** and checkout opening cannot be stopped.
+- **Stop scan (Ultra and Pro tabs):** ends the read-only scan process tree while **Run this step** is scanning offers without opening checkout (**Stop scan** replaces **Run this step** on the active tab, or shows in **Live Status** when you switch tabs). Once you approve the review, the button shows **Opening...** and checkout opening cannot be stopped.
 - **Stop after this step (Steps 2–4)** prevents further stages and lets the current stage finish.
 - **Exit toolkit / Q** exits immediately while idle, requests cancellation during Steps 0–1 or an Ultra/Pro scan, waits when an Ultra/Pro checkout is opening, or queues exit after the current paid step during Steps 2–4.
 - **D** toggles the **Debug** log; **R** runs the action for the active tab. A **Next** button is available only for a reviewable checkout outcome in a guided sequence.

@@ -1,6 +1,6 @@
 # ePlus AI Toolkit — Tiếng Việt
 
-<!-- Source README.md git-blob: 09e1cc848cd1a0aa76bb781123d05bd22d4d0948 -->
+<!-- Source README.md git-blob: 42f6c9a1f4ca27bc30e1f98cb58dafc1e52d5eb8 -->
 
 [English](README.md) · **Tiếng Việt** · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md) · [Bahasa Indonesia](README.id.md) · [Filipino](README.fil.md) · [Русский](README.ru.md)
 
@@ -14,7 +14,7 @@
 > [!CAUTION]
 > Google Play có thể thu đủ phí tháng ngay hôm nay. Trước khi xác nhận trên Android, hãy kiểm tra tài khoản, số tiền phải trả và ngày gia hạn. Việc mở màn hình thanh toán chưa xác nhận gói đã kích hoạt hoặc bạn sẽ được hoàn tiền.
 
-**Đã đăng ký Pro?** Vào **Ultra → Upgrade existing Pro** để xem [hướng dẫn nâng cấp chính thức](docs/ultra-upgrade-research.md). Tính năng này không quét hay bắt đầu giao dịch; hãy kiểm tra giá thực tế, điều kiện và ngày gia hạn trong Google One.
+**Đã đăng ký Pro?** Bấm **Ultra → Upgrade existing Pro** ([hướng dẫn nâng cấp](docs/ultra-upgrade-research.md)) để quét gói Pro còn tự động gia hạn qua Google Play Billing (`CHARGE_FULL_PRICE`) và mở màn hình nâng cấp lên Ultra `20 TB` hoặc `30 TB` sau khi xác nhận. Công cụ không tự bấm nút **Subscribe**; hãy tự kiểm tra số tiền thanh toán và ngày **Next charge date** được gia hạn trong Google Play trước khi xác nhận.
 
 ![Giao diện ePlus AI Toolkit](images/terminal-ui-overview.png)
 
@@ -191,7 +191,7 @@ Trước **mỗi bước thanh toán trên giao diện**, bạn phải xác nh�
 
 Khi một bước đang chạy, các nút **Check Device & Offers**, **Run** và mục chọn bước sẽ tạm khóa để tránh chạy nhiều thao tác cùng lúc. Bạn vẫn có thể xem trợ giúp và nhật ký kỹ thuật. Nút **Next** chỉ xuất hiện khi kết quả thanh toán có thể được kiểm tra trước khi tiếp tục; nếu xảy ra lỗi hoặc chưa rõ kết quả, công cụ không cho chuyển sang bước kế tiếp.
 
-**Dừng hoặc thoát:** Với Steps 0–1, dùng **Stop check** để yêu cầu dừng tiến trình trên máy. Với **Stop scan** (trên tab Ultra và Pro), khi đang quét chỉ đọc trước lúc duyệt, nút này sẽ dừng ngay tiến trình quét (trên tab **Ultra**, **Stop scan** thay vào vị trí **Run this step**, hoặc hiện ở **Live Status** nếu bạn chuyển tab; trên tab **Pro**, nút nằm ở **Live Status**). Sau khi đã xác nhận mở thanh toán, nút chuyển thành **Opening...** và không thể hủy giữa chừng. Với Steps 2–4, **Stop after this step** chỉ ngăn chạy tiếp bước sau, **không buộc dừng giao dịch đang xử lý**. Nếu nhấn **Q / Exit** trong lúc đang mở hoặc chờ thanh toán, công cụ sẽ đợi bước hiện tại kết thúc rồi mới thoát. Phím **D** bật/tắt nhật ký kỹ thuật, còn **R** chạy thao tác của tab hiện tại.
+**Dừng hoặc thoát:** Với Steps 0–1, dùng **Stop check** để yêu cầu dừng tiến trình trên máy. Với **Stop scan** (trên tab Ultra và Pro), khi đang quét chỉ đọc trước lúc duyệt, nút này sẽ dừng ngay tiến trình quét (**Stop scan** thay vào vị trí **Run this step** trên tab đang mở, hoặc hiện ở **Live Status** nếu bạn chuyển tab). Sau khi đã xác nhận mở thanh toán, nút chuyển thành **Opening...** và không thể hủy giữa chừng. Với Steps 2–4, **Stop after this step** chỉ ngăn chạy tiếp bước sau, **không buộc dừng giao dịch đang xử lý**. Nếu nhấn **Q / Exit** trong lúc đang mở hoặc chờ thanh toán, công cụ sẽ đợi bước hiện tại kết thúc rồi mới thoát. Phím **D** bật/tắt nhật ký kỹ thuật, còn **R** chạy thao tác của tab hiện tại.
 
 ### Thông tin thiết bị, tài khoản và lịch sử
 
