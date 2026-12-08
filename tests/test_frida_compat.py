@@ -3,6 +3,7 @@ import importlib.util
 import io
 import lzma
 import os
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch, MagicMock
@@ -65,12 +66,46 @@ class FridaCompatibilityTests(unittest.TestCase):
             if "chmod 755" in command: return ""
             raise AssertionError(args)
         compressed = lzma.compress(b"test binary; do not execute")
-        with patch.object(mod, "ensure_frida_client"), patch.object(mod, "sh", side_effect=shell), \
+        with tempfile.TemporaryDirectory() as tmp, \
+             patch.object(mod.tempfile, "gettempdir", return_value=tmp), \
+             patch.object(mod, "ensure_frida_client"), patch.object(mod, "sh", side_effect=shell), \
              patch.object(mod.time, "sleep"), patch("urllib.request.urlopen", return_value=io.BytesIO(compressed)):
             mod.ensure_frida_server()
         self.assertTrue(state["pushed"])
         self.assertEqual(state["pid"], "8200")
         self.assertTrue(any("kill 4123" in c for c in calls))
+
+    def test_sigterm_resistant_server_falls_back_to_sigkill(self):
+        state = {"pid": "4123", "version": "16.7.19", "pushed": False}
+        calls = []
+        def shell(*args, **kwargs):
+            command = " ".join(args)
+            calls.append(command)
+            if "pidof frida-server" in command: return state["pid"]
+            if "--version" in command: return state["version"]
+            if "getprop ro.product.cpu.abi" in command: return "arm64-v8a"
+            if "kill 4123" in command: return ""
+            if "kill -9 4123" in command:
+                if "su -c" in command:
+                    state["pid"] = ""
+                return ""
+            if args[0] == "push":
+                state["pushed"] = True
+                state["version"] = "16.5.9"
+                return ""
+            if "shell id" in command: return "uid=2000(shell)"
+            if "nohup " in command: state["pid"] = "9100"; return ""
+            if "chmod 755" in command: return ""
+            raise AssertionError(args)
+        compressed = lzma.compress(b"test binary; do not execute")
+        with tempfile.TemporaryDirectory() as tmp, \
+             patch.object(mod.tempfile, "gettempdir", return_value=tmp), \
+             patch.object(mod, "ensure_frida_client"), patch.object(mod, "sh", side_effect=shell), \
+             patch.object(mod.time, "sleep"), patch("urllib.request.urlopen", return_value=io.BytesIO(compressed)):
+            mod.ensure_frida_server()
+        self.assertTrue(state["pushed"])
+        self.assertEqual(state["pid"], "9100")
+        self.assertTrue(any("su -c 'kill -9 4123'" in c for c in calls))
 
 
 if __name__ == "__main__":

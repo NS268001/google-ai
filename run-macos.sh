@@ -57,6 +57,10 @@ if [ ! -x .venv/bin/python ]; then
   python3 -m venv .venv
 fi
 PYTHON=.venv/bin/python
+if [ -z "${SSL_CERT_FILE+x}" ] && [ -r /etc/ssl/cert.pem ] &&
+   ! "$PYTHON" -c "import ssl, sys; sys.exit(0 if ssl.get_default_verify_paths().cafile else 1)" >/dev/null 2>&1; then
+  export SSL_CERT_FILE=/etc/ssl/cert.pem
+fi
 if ! "$PYTHON" -c "import importlib.metadata as m; import textual, frida; assert m.version('frida') == '16.5.9'" >/dev/null 2>&1; then
   "$PYTHON" -m pip install --disable-pip-version-check -r requirements-tui.txt "frida==16.5.9"
 fi

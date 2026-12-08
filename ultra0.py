@@ -281,7 +281,15 @@ def ensure_frida_server():
                 if pid.isdigit():
                     sh("shell", f"su -c 'kill {pid}'")
             time.sleep(1)
-        if sh("shell", "pidof frida-server || true").strip():
+            remaining = sh("shell", "pidof frida-server || true").strip()
+        if remaining:
+            for pid in remaining.split():
+                if pid.isdigit():
+                    sh("shell", f"kill -9 {pid}")
+                    sh("shell", f"su -c 'kill -9 {pid}'")
+            time.sleep(1)
+            remaining = sh("shell", "pidof frida-server || true").strip()
+        if remaining:
             raise RuntimeError("Cannot stop old Frida server; restart MuMu and retry")
     if deployed_version != FRIDA_REQUIRED:
         abi = sh("shell", "getprop ro.product.cpu.abi").strip()
