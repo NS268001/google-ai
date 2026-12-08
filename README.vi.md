@@ -1,6 +1,6 @@
 # ePlus AI Toolkit — Tiếng Việt
 
-<!-- Source README.md git-blob: 42f6c9a1f4ca27bc30e1f98cb58dafc1e52d5eb8 -->
+<!-- Source README.md git-blob: 14685113e2668c27a1520bd21a35a04743c62b6d -->
 
 [English](README.md) · **Tiếng Việt** · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md) · [Bahasa Indonesia](README.id.md) · [Filipino](README.fil.md) · [Русский](README.ru.md)
 
@@ -14,7 +14,7 @@
 > [!CAUTION]
 > Google Play có thể thu đủ phí tháng ngay hôm nay. Trước khi xác nhận trên Android, hãy kiểm tra tài khoản, số tiền phải trả và ngày gia hạn. Việc mở màn hình thanh toán chưa xác nhận gói đã kích hoạt hoặc bạn sẽ được hoàn tiền.
 
-**Đã đăng ký Pro?** Bấm **Ultra → Upgrade existing Pro** ([hướng dẫn nâng cấp](docs/ultra-upgrade-research.md)) để quét gói Pro còn tự động gia hạn qua Google Play Billing (`CHARGE_FULL_PRICE`) và mở màn hình nâng cấp lên Ultra `20 TB` hoặc `30 TB` sau khi xác nhận. Công cụ không tự bấm nút **Subscribe**; hãy tự kiểm tra số tiền thanh toán và ngày **Next charge date** được gia hạn trong Google Play trước khi xác nhận.
+**Đã đăng ký Pro?** Tính năng thử nghiệm **Ultra → Upgrade existing Pro** trên nhánh phát triển dành cho gói Pro đang hoạt động và bật tự động gia hạn. Màn hình xem xét hiển thị Ultra `20 TB` hoặc `30 TB` nếu Google Play trả về, cùng các tùy chọn Replacement mode. Tính khả dụng do Google quyết định; không bảo đảm nâng cấp thành công, miễn phí hay được hoàn tiền. Trước khi xác nhận **Subscribe** thủ công, kiểm tra đúng tài khoản, **Due today**, ngày bắt đầu Ultra, **Next charge date** và giá gia hạn trong Google Play. Khoản phí $0 hôm nay không có nghĩa Ultra miễn phí hoặc kích hoạt ngay. Chưa xác minh trên thiết bị thật; nếu không xác minh được tài khoản hoặc điều kiện, không tiếp tục và kiểm tra trực tiếp trong Google One.
 
 ![Giao diện ePlus AI Toolkit](images/terminal-ui-overview.png)
 
@@ -191,7 +191,7 @@ Trước **mỗi bước thanh toán trên giao diện**, bạn phải xác nh�
 
 Khi một bước đang chạy, các nút **Check Device & Offers**, **Run** và mục chọn bước sẽ tạm khóa để tránh chạy nhiều thao tác cùng lúc. Bạn vẫn có thể xem trợ giúp và nhật ký kỹ thuật. Nút **Next** chỉ xuất hiện khi kết quả thanh toán có thể được kiểm tra trước khi tiếp tục; nếu xảy ra lỗi hoặc chưa rõ kết quả, công cụ không cho chuyển sang bước kế tiếp.
 
-**Dừng hoặc thoát:** Với Steps 0–1, dùng **Stop check** để yêu cầu dừng tiến trình trên máy. Với **Stop scan** (trên tab Ultra và Pro), khi đang quét chỉ đọc trước lúc duyệt, nút này sẽ dừng ngay tiến trình quét (**Stop scan** thay vào vị trí **Run this step** trên tab đang mở, hoặc hiện ở **Live Status** nếu bạn chuyển tab). Sau khi đã xác nhận mở thanh toán, nút chuyển thành **Opening...** và không thể hủy giữa chừng. Với Steps 2–4, **Stop after this step** chỉ ngăn chạy tiếp bước sau, **không buộc dừng giao dịch đang xử lý**. Nếu nhấn **Q / Exit** trong lúc đang mở hoặc chờ thanh toán, công cụ sẽ đợi bước hiện tại kết thúc rồi mới thoát. Phím **D** bật/tắt nhật ký kỹ thuật, còn **R** chạy thao tác của tab hiện tại.
+**Dừng hoặc thoát:** Với Steps 0–1, dùng **Stop check** để yêu cầu dừng tiến trình trên máy. Với **Stop scan** (trên tab Ultra và Pro), khi đang quét chỉ đọc trước lúc duyệt, nút này sẽ dừng ngay tiến trình quét (**Stop scan** thay vào vị trí **Run this step** trên tab đang mở, hoặc hiện ở **Live Status** nếu bạn chuyển tab). Sau khi đã xác nhận mở thanh toán, nút chuyển thành **Opening...** và không thể hủy giữa chừng. Với Steps 2–4, **Stop after this step** chỉ ngăn chạy tiếp bước sau, **không buộc dừng giao dịch đang xử lý**. Nếu nhấn **Q / Exit** trong lúc đang mở hoặc chờ thanh toán, công cụ sẽ đợi bước hiện tại kết thúc rồi mới thoát. Phím **D** bật/tắt nhật ký kỹ thuật, còn **R** chạy thao tác của tab hiện tại. Nếu mở **Legacy steps  +** trong lúc quét nâng cấp, **Stop scan** nằm ở **Live Status**, kể cả khi vẫn ở tab Ultra.
 
 ### Thông tin thiết bị, tài khoản và lịch sử
 
