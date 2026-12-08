@@ -1,6 +1,6 @@
 # ePlus AI Toolkit — 한국어
 
-<!-- Source README.md git-blob: 42f6c9a1f4ca27bc30e1f98cb58dafc1e52d5eb8 -->
+<!-- Source README.md git-blob: 14685113e2668c27a1520bd21a35a04743c62b6d -->
 
 [English](README.md) · [Tiếng Việt](README.vi.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · **한국어** · [Español](README.es.md) · [Français](README.fr.md) · [Bahasa Indonesia](README.id.md) · [Filipino](README.fil.md) · [Русский](README.ru.md)
 
@@ -14,7 +14,7 @@
 > [!CAUTION]
 > Google Play에서 오늘 월 요금 전액을 청구할 수 있습니다. Android에서 결제를 확정하기 전에 계정, 청구 금액, 갱신일을 확인하세요. 결제 화면이 열렸다고 해서 구독이 활성화되거나 환불이 보장되지는 않습니다.
 
-**이미 Pro를 구독 중인가요?** **Ultra → Upgrade existing Pro**([업그레이드 안내](docs/ultra-upgrade-research.md))를 클릭하면 Google Play Billing(`CHARGE_FULL_PRICE`)으로 자동 갱신 중인 Pro 구독을 스캔하고, 검토 후 Ultra `20 TB` 또는 `30 TB` 업그레이드 결제 화면을 열 수 있습니다. **Subscribe** 버튼은 자동으로 누르지 않으므로, 구독 전 Google Play에서 실제 청구 금액과 연장된 **Next charge date**를 직접 확인하세요.
+**이미 Pro를 구독 중인가요?** 개발 브랜치의 실험 기능 **Ultra → Upgrade existing Pro**는 활성 상태이고 자동 갱신이 켜진 Pro 구독을 대상으로 합니다. 검토 화면에는 Google Play에서 반환한 Ultra `20 TB` 또는 `30 TB`와 Replacement mode 옵션이 표시됩니다. 이용 가능 여부는 Google이 결정하며 업그레이드 성공, 무료 이용 또는 환불을 보장하지 않습니다. **Subscribe**를 직접 확인하기 전에 Google Play에서 계정, **Due today**, Ultra 적용 시작일, **Next charge date** 및 갱신 가격을 확인하세요. 오늘 청구액이 $0이라고 해서 Ultra가 무료이거나 즉시 활성화되는 것은 아닙니다. 실제 기기에서는 아직 검증되지 않았습니다. 계정이나 자격을 확인할 수 없다면 진행하지 말고 Google One에서 직접 확인하세요.
 
 ![ePlus AI Toolkit 화면](images/terminal-ui-overview.png)
 
@@ -187,7 +187,7 @@ Step 2, 3, 4는 개별적으로 실행할 수 있습니다. Step 3을 실행하�
 
 TUI에서 **각 결제 단계는 별도 승인이 필요합니다**. 도구가 결제 제출을 시도했다고 표시해도 [Google Play 구독 관리](https://play.google.com/store/account/subscriptions)에서 실제 구독, 요금과 갱신일을 확인하세요. 직접 변경 사항을 확인한 경우에만 **Verified in Google Play → Next**를 선택하세요. 도구는 구독 성공을 독립적으로 증명할 수 없습니다.
 
-**중지/종료:** Step 0–1에서는 **Stop check**가 로컬 검사를 종료하도록 요청합니다. Ultra/Pro 읽기 전용 스캔 중에는 **Stop scan**으로 스캔 프로세스를 즉시 중단할 수 있습니다(현재 탭의 **Run this step** 자리에 **Stop scan**이 나타나며, 다른 탭으로 이동하면 **Live Status**에 표시됩니다). 검토 승인 후 결제를 여는 중에는 버튼이 **Opening...**으로 표시되며 중단할 수 없습니다. Step 2–4의 **Stop after this step**은 이후 단계를 막을 뿐 **진행 중인 결제를 강제 종료하지 않습니다**. Ultra/Pro 결제 열기나 Step 2–4 중 **Q / Exit**는 현재 단계 종료 후 종료합니다. **D**는 기술 로그, **R**은 현재 탭의 작업을 실행합니다.
+**중지/종료:** Step 0–1에서는 **Stop check**가 로컬 검사를 종료하도록 요청합니다. Ultra/Pro 읽기 전용 스캔 중에는 **Stop scan**으로 스캔 프로세스를 즉시 중단할 수 있습니다(현재 탭의 **Run this step** 자리에 **Stop scan**이 나타나며, 다른 탭으로 이동하면 **Live Status**에 표시됩니다). 검토 승인 후 결제를 여는 중에는 버튼이 **Opening...**으로 표시되며 중단할 수 없습니다. Step 2–4의 **Stop after this step**은 이후 단계를 막을 뿐 **진행 중인 결제를 강제 종료하지 않습니다**. Ultra/Pro 결제 열기나 Step 2–4 중 **Q / Exit**는 현재 단계 종료 후 종료합니다. **D**는 기술 로그, **R**은 현재 탭의 작업을 실행합니다. **Legacy steps  +**를 펼친 상태에서 업그레이드 스캔을 시작하면 Ultra 탭에 있어도 **Stop scan**은 **Live Status**에 표시됩니다.
 
 ### 기기 정보, 계정 및 기록
 
