@@ -61,7 +61,7 @@ BILLING_CODES = {
 }
 
 UPGRADE_WARNING = (
-    "Refunds are not guaranteed. PAID Ultra upgrade (CHARGE_FULL_PRICE). "
+    "Refunds are not guaranteed. Paid Ultra upgrade. "
     "Google Play charges the full monthly Ultra price today and determines any "
     "prorated extension of your next charge date. Do not assume guaranteed "
     "conversion days; confirm the Next charge date in Google Play before tapping Subscribe."
@@ -69,46 +69,46 @@ UPGRADE_WARNING = (
 
 UPGRADE_AFTER_LAUNCH = (
     "Upgrade checkout is open on Android; nothing is confirmed yet. "
-    "Check that the target plan is Ultra, verify today's charge, and confirm that "
-    "the Next charge date is extended beyond 1 month as expected. If it only adds "
-    "1 month or shows an error, press Back without subscribing. Tap Subscribe "
-    "yourself only if the terms match, then verify in Google One."
+    "Check the target plan, today's charge, Ultra effective date, next charge date "
+    "and renewal price in Google Play. If the terms differ from your expectations "
+    "or an error appears, press Back without subscribing. Confirm manually only "
+    "if the terms are acceptable, then verify in Google One."
 )
 
 REPLACEMENT_MODES: dict[int, tuple[str, str, str]] = {
     CHARGE_FULL_PRICE: (
         "CHARGE_FULL_PRICE",
-        "Full Ultra price today; Play determines converted days",
+        "Pay full price today (Default)",
         UPGRADE_WARNING,
     ),
     WITH_TIME_PRORATION: (
         "WITH_TIME_PRORATION",
-        "Convert remaining value into Ultra time (experimental)",
-        "Refunds are not guaranteed. EXPERIMENTAL mode WITH_TIME_PRORATION (1). "
+        "Convert remaining subscription time",
+        "Refunds are not guaranteed. Experimental upgrade option. "
         "Google Play converts remaining subscription value into time when supported, "
         "may reject trial or mismatched switches (code=5), and determines today's "
         "charge and renewal date. Confirm all terms in Google Play before tapping Subscribe.",
     ),
     CHARGE_PRORATED_PRICE: (
         "CHARGE_PRORATED_PRICE",
-        "Pay upgrade price difference; same billing cycle (experimental)",
-        "Refunds are not guaranteed. EXPERIMENTAL mode CHARGE_PRORATED_PRICE (2). "
+        "Pay the prorated difference",
+        "Refunds are not guaranteed. Experimental upgrade option. "
         "Google Play supports this mode only for same-cycle upgrades and may charge near "
         "full price or reject mismatched cycles or trials (code=5). Confirm today's charge "
         "and renewal date in Google Play before tapping Subscribe.",
     ),
     WITHOUT_PRORATION: (
         "WITHOUT_PRORATION",
-        "Immediate switch; keep next renewal date (experimental)",
-        "Refunds are not guaranteed. EXPERIMENTAL mode WITHOUT_PRORATION (3). "
+        "Switch now, keep renewal date",
+        "Refunds are not guaranteed. Experimental upgrade option. "
         "Google Play often restricts this mode on large price upgrades or active trials "
         "(code=5) and decides whether any charge applies today. Confirm today's charge and "
         "Next charge date in Google Play before tapping Subscribe.",
     ),
     DEFERRED: (
         "DEFERRED",
-        "Switch only when current Pro period ends (experimental)",
-        "Refunds are not guaranteed. EXPERIMENTAL mode DEFERRED (6). "
+        "Switch at next renewal",
+        "Refunds are not guaranteed. Experimental upgrade option. "
         "Even if accepted, Ultra does not activate until your current Pro period ends and "
         "Play may reject cross-period deferred switches (code=5). Confirm effective date "
         "and price in Google Play before tapping Subscribe.",
@@ -124,10 +124,9 @@ def validate_replacement_mode(mode: object) -> int:
 
 
 def replacement_mode_label(mode: int) -> str:
-    """Format one replacement mode choice for CLI/TUI selection."""
+    """Return the user-facing label without the internal Billing key or ID."""
     validated = validate_replacement_mode(mode)
-    name, summary, _ = REPLACEMENT_MODES[validated]
-    return f"{name} ({validated}) · {summary}"
+    return REPLACEMENT_MODES[validated][1]
 
 
 def days_until(value: str, today: date | None = None) -> int:
@@ -407,7 +406,7 @@ def upgrade_review_text(source: dict, ultra_offer: dict, account: str, *,
                         replacement_mode: int = CHARGE_FULL_PRICE) -> str:
     """Format a concise confirmation summary for the upgrade review modal."""
     mode = validate_replacement_mode(replacement_mode)
-    mode_name, mode_summary, warning = REPLACEMENT_MODES[mode]
+    _, mode_label, warning = REPLACEMENT_MODES[mode]
     price = ultra_offer["phases"][0]
     source_desc = ", ".join(source["products"])
     purchased = f" (purchased {source['purchased_at']})" if source.get("purchased_at") else ""
@@ -421,11 +420,12 @@ def upgrade_review_text(source: dict, ultra_offer: dict, account: str, *,
         f"Account: {account}",
         f"Existing Pro: {source_desc}{purchased} · auto-renewing enabled",
         f"Target Ultra {ultra_offer['label']} ({ultra_offer['product']}): {price['formatted']} ({price['currency']}) / month",
-        f"Replacement mode: {mode_name} ({mode}) — {mode_summary}",
+        f"Upgrade method: {mode_label}",
         charge_line,
     ]
     if play_store_warning:
         lines.append(f"Play Store notice: {play_store_warning}")
+    lines.append("Check the actual charge, Ultra effective date, next charge date and renewal price in Google Play.")
     lines.append("Continue only opens Google Play checkout; no automatic Subscribe tap occurs.")
     return "\n".join(lines)
 
