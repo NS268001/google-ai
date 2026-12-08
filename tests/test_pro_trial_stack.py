@@ -125,6 +125,28 @@ class RunTests(unittest.TestCase):
         trials = parse_pro_stack_scan(text)
         self.assertEqual(["g1.play.2tb.ai", "g1.2tb.ai.6months_eft"], [t["product"] for t in trials])
 
+    def test_scan_marks_active_play_purchases_and_filters_them_by_default(self):
+        class BridgeWithActive(FakeBridge):
+            def query_purchases(self):
+                return [
+                    {"products": ["g1.play.2tb.ai"], "purchaseState": 1, "purchaseToken": "SECRET_PURCHASE"},
+                    {"products": ["g1.2tb.ai.6months_eft"], "purchaseState": 0, "purchaseToken": "PENDING"},
+                ]
+
+        bridge = BridgeWithActive(self.ROWS)
+        code, text, _ = run_stack(bridge)
+        self.assertEqual(0, code)
+        self.assertNotIn("SECRET_PURCHASE", text)
+        trials = parse_pro_stack_scan(text)
+        self.assertTrue(trials[0].get("active"))
+        self.assertNotIn("active", trials[1])
+        self.assertEqual(["g1.2tb.ai.6months_eft"],
+                         [t["product"] for t in filter_pro_offer_review(trials, "all")])
+        self.assertEqual(["g1.2tb.ai.6months_eft"],
+                         [t["product"] for t in filter_pro_offer_review(trials, "exclude15")])
+        self.assertEqual(["g1.play.2tb.ai", "g1.2tb.ai.6months_eft"],
+                         [t["product"] for t in filter_pro_offer_review(trials, "custom", [0, 1])])
+
     def test_incomplete_scan_distinguishes_observed_rows_from_empty(self):
         for rows in ([], self.ROWS):
             with self.subTest(rows=bool(rows)):
@@ -512,6 +534,37 @@ class StackDashboardTests(unittest.IsolatedAsyncioTestCase):
                     mode.value = "all"
                     await pilot.pause()
                     self.assertIn("Community reports", str(warning.render()))
+
+    async def test_active_play_offers_are_skipped_by_default_and_bulk_buttons_work(self):
+        from textual.widgets import Select, SelectionList
+        with tempfile.TemporaryDirectory() as directory:
+            app = self.make_app(directory)
+            with patch.object(app, "_poll_connection"):
+                async with app.run_test(size=(110, 35)) as pilot:
+                    app.push_screen(ProOfferReview([
+                        {"product": "g1.play.2tb.ai", "label": "3 months", "active": True},
+                        {"product": "g1.2tb.ai.6months_eft", "label": "6 months"},
+                    ]))
+                    await pilot.pause()
+                    self.assertIn("1 observed offer(s) shown. (1 active in Play skipped)",
+                                  str(app.screen.query_one("#pro_review_count", Static).render()))
+                    self.assertFalse(app.screen.query_one("#pro_review_bulk").display)
+                    mode = app.screen.query_one("#pro_review_mode", Select)
+                    mode.value = "custom"
+                    await pilot.pause()
+                    self.assertTrue(app.screen.query_one("#pro_review_bulk").display)
+                    choices = app.screen.query_one("#pro_review_custom", SelectionList)
+                    self.assertEqual([1], choices.selected)
+                    self.assertIn("1 of 2 selected",
+                                  str(app.screen.query_one("#pro_review_count", Static).render()))
+                    await press(app, pilot, "#pro_review_clear")
+                    self.assertEqual([], choices.selected)
+                    self.assertTrue(app.screen.query_one("#pro_review_continue", Button).disabled)
+                    self.assertIn("0 of 2 selected",
+                                  str(app.screen.query_one("#pro_review_count", Static).render()))
+                    await press(app, pilot, "#pro_review_select_all")
+                    self.assertEqual([0, 1], choices.selected)
+                    self.assertFalse(app.screen.query_one("#pro_review_continue", Button).disabled)
 
     async def test_profile_callback_does_not_leave_stale_scanning_state(self):
         with tempfile.TemporaryDirectory() as directory:

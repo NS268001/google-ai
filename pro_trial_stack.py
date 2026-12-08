@@ -107,11 +107,42 @@ def select_free_trials(rows: object) -> list[dict]:
     return trials
 
 
-def public_trials(trials: list[dict]) -> list[dict]:
+def _active_play_products(bridge) -> set[str]:
+    """Return active Play product IDs when the bridge exposes query_purchases."""
+    query_purchases = getattr(bridge, "query_purchases", None)
+    if not callable(query_purchases):
+        return set()
+    try:
+        rows = query_purchases()
+    except Exception:
+        return set()
+    active: set[str] = set()
+    if not isinstance(rows, list):
+        return active
+    for row in rows:
+        if not isinstance(row, dict) or row.get("purchaseState") != 1:
+            continue
+        for product in row.get("products") or ():
+            if isinstance(product, str) and _PRODUCT_RE.fullmatch(product):
+                active.add(product)
+    return active
+
+
+def public_trials(trials: list[dict], active_products: set[str] | frozenset[str] | None = None) -> list[dict]:
     """Strip private offer tokens before anything is printed."""
-    return [{"product": item["product"], "offer": item["offer"],
-             "months": round(item["months"], 2), "label": months_label(item["months"])}
-            for item in trials]
+    active = active_products or frozenset()
+    rows = []
+    for item in trials:
+        entry = {
+            "product": item["product"],
+            "offer": item["offer"],
+            "months": round(item["months"], 2),
+            "label": months_label(item["months"]),
+        }
+        if item["product"] in active:
+            entry["active"] = True
+        rows.append(entry)
+    return rows
 
 
 def build_launch_message(trials: list[dict]) -> dict:
@@ -173,12 +204,13 @@ def run(serial: str, account: str, *, launch: bool = False,
             trials = select_free_trials(bridge.query(list(PRO_PRODUCTS)))
             print(f"Zero-price first phases observed: {len(trials)}")
             if not launch:
+                active = _active_play_products(bridge) if trials else set()
                 if bridge.query_incomplete:
                     if not trials:
                         print("[X] Scan incomplete. Google Play could not fetch some requested products.")
                         return 1
                     print("EPLUS_PRO_SCAN_PARTIAL")
-                print(SCAN_MARKER + json.dumps(public_trials(trials)))
+                print(SCAN_MARKER + json.dumps(public_trials(trials, active)))
                 return 0
             current = {item["product"] for item in trials}
             # Approved must be a non-empty subset of the offers just observed.

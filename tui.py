@@ -146,12 +146,12 @@ class Approval(ModalScreen[bool]):
     CSS = """
     Approval { align: center middle; background: #070d19 75%; }
     #approval_card {
-        width: 66; max-width: 92%; height: auto; max-height: 95%;
-        padding: 1 3; background: #15243a; border: round #3d6383;
+        width: 68; max-width: 94%; height: auto; max-height: 94%;
+        padding: 1 2; background: #142236; border: round #4c7da4;
     }
-    #approval_title { text-style: bold; color: #ebf5ff; margin-bottom: 1; }
+    #approval_title { text-style: bold; color: #f4f9ff; margin-bottom: 1; }
     #approval_scroll { height: auto; max-height: 50vh; min-height: 0; overflow-y: auto; }
-    #approval_message { color: #c9d8e8; margin-bottom: 1; }
+    #approval_message { color: #d6e4f2; margin-bottom: 1; }
     #approval_actions { height: 3; min-height: 3; align-horizontal: right; }
     #approval_actions Button { margin-left: 1; }
     """
@@ -180,15 +180,32 @@ class ProOfferReview(ModalScreen[list[str] | None]):
     BINDINGS = [("escape", "cancel_review", "Cancel")]
 
     CSS = """
-    ProOfferReview { align: center middle; }
-    #pro_review_card { width: 76; max-width: 95%; height: 95%; max-height: 28;
-                       padding: 0 2; border: round #557287; background: #15243a; }
+    ProOfferReview { align: center middle; background: #070d19 75%; }
+    #pro_review_card { width: 78; max-width: 95%; height: 95%; max-height: 29;
+                       padding: 1 2; border: round #4c7da4; background: #142236; }
+    #pro_review_card .section { text-style: bold; color: #f4f9ff; margin-bottom: 1; }
     #pro_review_scroll { height: 1fr; min-height: 2; }
-    #pro_review_custom { height: 8; }
-    #pro_review_warning { color: #f2bd66; height: auto; }
-    #pro_review_rows { height: auto; }
-    #pro_review_count { height: 1; }
-    #pro_review_footer { height: auto; }
+    #pro_review_bulk { height: auto; margin-bottom: 1; align-horizontal: right; }
+    #pro_review_bulk Button { width: auto; min-width: 12; height: 1; min-height: 1; margin-left: 1;
+                              border: none; padding: 0 1; background: #18364e; color: #8ae9f5; }
+    #pro_review_bulk Button:hover, #pro_review_bulk Button:focus { background: #234d6e; color: #ffffff; text-style: bold; }
+    #pro_review_custom {
+        height: 9; min-height: 4; border: round #385873; background: #0d1b2c; margin-bottom: 1;
+    }
+    #pro_review_custom > .selection-list--button,
+    #pro_review_custom > .selection-list--button-highlighted {
+        color: #0d1b2c; background: #0d1b2c;
+    }
+    #pro_review_custom > .selection-list--button-selected {
+        color: #6ef2b4; background: #12382c; text-style: bold;
+    }
+    #pro_review_custom > .selection-list--button-selected-highlighted {
+        color: #a6ffcf; background: #184b3b; text-style: bold;
+    }
+    #pro_review_warning { color: #ffd37a; background: #2c2112; padding: 0 1; margin: 1 0; height: auto; }
+    #pro_review_rows { height: auto; color: #c8daeb; }
+    #pro_review_count { height: 1; color: #9ecce8; text-style: bold; }
+    #pro_review_footer { height: auto; color: #b9cde0; margin-top: 1; }
     #pro_review_actions { height: 3; }
     #pro_review_actions Button { width: 1fr; }
     """
@@ -197,6 +214,11 @@ class ProOfferReview(ModalScreen[list[str] | None]):
         super().__init__()
         self.trials = trials
         self.partial = partial
+
+    @staticmethod
+    def _choice_label(item: dict) -> str:
+        suffix = " · Active in Play (skipped)" if item.get("active") else ""
+        return f"{item['product']}  ({item['label']}){suffix}"
 
     def compose(self) -> ComposeResult:
         with Vertical(id="pro_review_card"):
@@ -208,7 +230,10 @@ class ProOfferReview(ModalScreen[list[str] | None]):
             yield Static("", id="pro_review_warning")
             yield Static("", id="pro_review_count", markup=False)
             with VerticalScroll(id="pro_review_scroll"):
-                yield SelectionList(*[(item["product"], i, True)
+                with Horizontal(id="pro_review_bulk"):
+                    yield Button("Select all", id="pro_review_select_all")
+                    yield Button("Clear", id="pro_review_clear")
+                yield SelectionList(*[(self._choice_label(item), i, not bool(item.get("active")))
                                       for i, item in enumerate(self.trials)],
                                     id="pro_review_custom")
                 yield Static("", id="pro_review_rows", markup=False)
@@ -228,20 +253,43 @@ class ProOfferReview(ModalScreen[list[str] | None]):
     def review_selection_changed(self) -> None:
         self._refresh_review()
 
+    @on(Button.Pressed, "#pro_review_select_all")
+    def select_all_pressed(self) -> None:
+        self.query_one("#pro_review_custom", SelectionList).select_all()
+        self._refresh_review()
+
+    @on(Button.Pressed, "#pro_review_clear")
+    def clear_pressed(self) -> None:
+        self.query_one("#pro_review_custom", SelectionList).deselect_all()
+        self._refresh_review()
+
     def _refresh_review(self) -> None:
         mode = self.query_one("#pro_review_mode", Select).value
         choices = self.query_one("#pro_review_custom", SelectionList)
-        choices.display = mode == "custom"
+        is_custom = mode == "custom"
+        choices.display = is_custom
+        self.query_one("#pro_review_bulk").display = is_custom
         rows = filter_pro_offer_review(self.trials, mode, choices.selected)
-        self.query_one("#pro_review_count", Static).update(f"{len(rows)} observed offer(s) shown.")
+        active_skipped = sum(1 for item in self.trials if item.get("active"))
+        if is_custom:
+            count_text = f"{len(rows)} observed offer(s) shown. ({len(rows)} of {len(self.trials)} selected)"
+        else:
+            count_text = f"{len(rows)} observed offer(s) shown."
+            if active_skipped:
+                count_text += f" ({active_skipped} active in Play skipped)"
+        self.query_one("#pro_review_count", Static).update(count_text)
         self.query_one("#pro_review_continue", Button).disabled = not rows
         self.query_one("#pro_review_rows", Static).update("\n".join(
-            f"{item['label']}  |  {item['product']}" for item in rows) or "No offers selected.")
+            f"{item['label']}  |  {item['product']}"
+            + ("  [Active in Play]" if item.get("active") else "")
+            for item in rows) or "No offers selected.")
         warning = ("Community reports possible Antigravity limits for the 15-month trial; "
                    "not confirmed by Google. " if any(item["product"] == PRO_15_MONTH_PRODUCT for item in rows) else "")
+        active_note = ("Active in Play offer(s) skipped by default; use Custom Selection to review. "
+                       if active_skipped and not is_custom else "")
         self.query_one("#pro_review_warning", Static).update(
             ("Partial scan. All Offers includes only offers observed in this scan. " if self.partial else "")
-            + warning + "Antigravity compatibility is not guaranteed.")
+            + active_note + warning + "Antigravity compatibility is not guaranteed.")
 
     @on(Button.Pressed, "#pro_review_continue")
     def continue_review(self) -> None:
@@ -294,14 +342,17 @@ class ProToUltraReview(ModalScreen[tuple[str, str, str] | None]):
     CSS = """
     ProToUltraReview { align: center middle; background: #070d19 75%; }
     #pro_ultra_card {
-        width: 76; max-width: 95%; height: 92%; max-height: 30;
-        padding: 1 2; background: #15243a; border: round #3d6383;
+        width: 78; max-width: 95%; height: 92%; max-height: 30;
+        padding: 1 2; background: #142236; border: round #4c7da4;
     }
-    #pro_ultra_title { text-style: bold; color: #ebf5ff; margin-bottom: 1; }
+    #pro_ultra_title { text-style: bold; color: #f4f9ff; margin-bottom: 1; }
     #pro_ultra_scroll { height: 1fr; min-height: 2; overflow-y: auto; }
-    #pro_ultra_scroll Static { height: auto; margin-bottom: 1; }
+    #pro_ultra_scroll Static { height: auto; margin-bottom: 0; color: #9ecce8; text-style: bold; }
     #pro_ultra_scroll Select { margin-bottom: 1; }
-    #pro_ultra_summary { color: #c9d8e8; }
+    #pro_ultra_scroll #pro_ultra_summary {
+        color: #dbe9f6; text-style: none; padding: 0 1;
+        background: #0d1b2c; border: round #385873;
+    }
     #pro_ultra_actions { height: 3; min-height: 3; dock: bottom; align-horizontal: right; }
     #pro_ultra_actions Button { margin-left: 1; }
     """
@@ -666,13 +717,18 @@ class GoogleAITUI(App[None]):
     #device, #account {
         width: 1fr; height: 3; background: #12263d;
         border: round #295a7e; padding: 0 1;
+        text-wrap: nowrap; text-overflow: ellipsis;
     }
+    #device.tone-ok, #account.tone-ok { border: round #2f8c68; color: #b7f5d8; }
+    #device.tone-warn, #account.tone-warn { border: round #b88732; color: #ffe09a; }
+    #device.tone-err, #account.tone-err { border: round #b34b4b; color: #ffb3b3; }
     #account { margin-left: 1; }
     #content { height: 1fr; min-height: 0; }
     #results { width: 100%; height: 1fr; min-height: 0; overflow-y: auto; scrollbar-size: 1 1; }
     #group_tabs, .action_row, #progress, #status_header, #live_step, #step_controls, #pro_controls { height: auto; }
-    #group_tabs Button { background: #10222f; color: #d6e5f0; border-bottom: solid #294453; }
-    #group_tabs Button.active-tab { border-bottom: solid #59e2ee; color: #f4fbff; text-style: bold; }
+    #group_tabs Button { background: #0f2030; color: #9db4c7; border-bottom: solid #243c4d; }
+    #group_tabs Button:hover { background: #152b3f; color: #d8eaf8; }
+    #group_tabs Button.active-tab { background: #173c57; border-bottom: solid #59e2ee; color: #ffffff; text-style: bold; }
     #group_tabs Button:focus { text-style: bold; }
     #group_tabs Button, .action_row Button {
         width: 1fr; min-width: 0; height: 3; margin: 0 1 0 0;
@@ -728,15 +784,19 @@ class GoogleAITUI(App[None]):
     #ultra_product { width: 1fr; margin: 0; }
     #ultra_product > SelectCurrent { border: round #3d5a73; background: #10222f; padding: 0 1; }
     #ultra_product:focus > SelectCurrent { border: round #59e2ee; }
-    #ultra_warning { height: auto; color: #f4c775; }
-    #ultra_method_row { height: 1; }
+    #ultra_warning { height: auto; background: #2b2113; color: #ffd479; padding: 0 1; margin-bottom: 1; }
+    #ultra_method_row { height: 1; margin-bottom: 1; }
     #welcome_panel #upgrade_existing {
-        width: auto; min-width: 0; height: 1; min-height: 1; margin-left: 2;
-        border: none; padding: 0; color: #59e2ee; text-style: underline;
+        width: auto; min-width: 0; height: 1; min-height: 1; margin-left: 1;
+        border: none; padding: 0 1; background: #16324a; color: #7ae9f5;
     }
     #welcome_panel #advanced_toggle {
-        display: block; width: 22; min-width: 22; height: 1; min-height: 1;
-        border: none; padding: 0; color: #59e2ee; text-style: underline;
+        display: block; width: 24; min-width: 24; height: 1; min-height: 1;
+        border: none; padding: 0 1; background: #16324a; color: #7ae9f5;
+    }
+    #welcome_panel #upgrade_existing:hover, #welcome_panel #upgrade_existing:focus,
+    #welcome_panel #advanced_toggle:hover, #welcome_panel #advanced_toggle:focus {
+        background: #1f4666; color: #ffffff; text-style: bold;
     }
     #progress { display: none; }
     #refresh_offers { display: none; width: 100%; height: 3; }
@@ -764,11 +824,19 @@ class GoogleAITUI(App[None]):
         padding: 0;
     }
     #next, #stop { display: none; width: 100%; height: 3; margin-top: 1; }
+    #stop {
+        border: round #f29d49; background: #8c4211; color: #fff8ea; text-style: bold;
+    }
+    #stop:hover, #stop:focus { border: round #ffd089; background: #a85016; color: #ffffff; }
+    #stop:disabled { border: round #557287; background: #10222f; color: #8da3b5; text-style: none; }
     #status_panel {
-        height: 1fr; min-height: 8; border: round #557287;
+        height: 1fr; min-height: 8; border: round #4f6f87;
         background: #10222f; padding: 0 1;
     }
-    #state { color: #f2f9ff; text-style: bold; }
+    #state { color: #f2f9ff; text-style: bold; margin-top: 1; }
+    #state.tone-ok { color: #7ef0b8; }
+    #state.tone-warn { color: #ffd479; }
+    #state.tone-err { color: #ff8e8e; }
     #message { color: #c5ddee; }
     #step_result { color: #8cdfbb; height: auto; }
     #offers_title { display: none; color: #8edff1; text-style: bold; margin-top: 1; }
@@ -803,6 +871,8 @@ class GoogleAITUI(App[None]):
     Screen.tiny #settings_group .action_row Button { width: 1fr; }
     Screen.compact #status_panel { height: 1fr; min-height: 5; }
     Screen.compact #status_panel .section, Screen.compact #state { margin: 0; }
+    Screen.compact #ultra_warning { padding: 0 1; margin-bottom: 0; }
+    Screen.compact #ultra_method_row { margin-bottom: 0; }
     Screen.compact #progress { border: none; margin: 0; }
     Screen.compact #workflow_actions { margin-top: 0; padding-top: 0; border-top: none; }
     Screen.compact #advanced_label { margin-bottom: 0; }
@@ -1139,7 +1209,9 @@ class GoogleAITUI(App[None]):
 
     def _display_account_candidates(self, accounts: list[str], serial: str) -> None:
         identity = mask_email(accounts[0]) if len(accounts) == 1 else f"{len(accounts)} Android accounts"
-        self.query_one("#account", Static).update(f"Account  •  {escape(identity)} · Play unverified")
+        card = self.query_one("#account", Static)
+        card.update(f"Account  •  {escape(identity)} · Play unverified")
+        self._set_tone(card, "warn")
         self._detected_account_device = serial or None
         self._detected_account_hint = identity if serial else None
 
@@ -1203,7 +1275,9 @@ class GoogleAITUI(App[None]):
         self._selected_account_device = serial or None
         self._reset_account_verification()
         self._show_history(account)
-        self.query_one("#account", Static).update("Account  •  " + escape(mask_email(account)) + " (selected)")
+        card = self.query_one("#account", Static)
+        card.update("Account  •  " + escape(mask_email(account)) + " (selected)")
+        self._set_tone(card, "ok")
         self._update_run_mode()
         self._set_status("Account selected — not yet verified")
         if self.windows_mode:
@@ -1422,13 +1496,17 @@ class GoogleAITUI(App[None]):
             self._connection_generation += 1
         if result.state == "connected":
             label = "Android connected (ADB)" if len(result.devices) == 1 else "Multiple ADB devices"
-            self.query_one("#device", Static).update("Device  •  " + label)
+            card = self.query_one("#device", Static)
+            card.update("Device  •  " + label)
+            self._set_tone(card, "ok" if len(result.devices) == 1 else "warn")
             if changed and previous and previous.state != "connected":
                 self.notify("Android connected. Run Check Device & Offers.")
             if isinstance(self.screen, ConnectionNotice):
                 self.screen.dismiss(None)
         else:
-            self.query_one("#device", Static).update("Device  •  Not connected")
+            card = self.query_one("#device", Static)
+            card.update("Device  •  Not connected")
+            self._set_tone(card, "err")
         # Compare against the device Step 1 actually checked, not the older
         # idle observation. ADB polling alone never enables paid steps.
         checked_device_missing = self._offer_check_ready and (
@@ -1449,7 +1527,9 @@ class GoogleAITUI(App[None]):
             self.query_one("#quickstart", Button).label = "Check Device & Offers"
             self._update_run_mode()
         if self._detected_account_device and self._detected_account_device not in result.devices:
-            self.query_one("#account", Static).update("Account  •  Not checked")
+            card = self.query_one("#account", Static)
+            card.update("Account  •  Not checked")
+            self._set_tone(card, "")
             self._detected_account_device = None
             self._detected_account_hint = None
         if self.startup_probe and changed and not (self._selected_account or self._verified_account):
@@ -1604,10 +1684,34 @@ class GoogleAITUI(App[None]):
         activity.update(value)
         activity.display = bool(value)
 
+    @staticmethod
+    def _set_tone(widget, tone: str) -> None:
+        for name in ("ok", "warn", "err"):
+            widget.set_class(tone == name, f"tone-{name}")
+
+    @staticmethod
+    def _status_tone(value: str) -> str:
+        text = value.casefold()
+        if not text:
+            return ""
+        if any(word in text for word in ("failed", "unavailable", "mismatch", "error",
+                                         "not opened", "unknown", "stopped", "missing",
+                                         "different account", "changed", "blocked", "disconnected")):
+            return "err"
+        if any(word in text for word in ("review", "scanning", "reading", "queued",
+                                         "deferred", "cancelled", "cancel", "waiting",
+                                         "not yet verified", "already active", "auto-renew")):
+            return "warn"
+        if any(word in text for word in ("ready", "complete", "opened", "verified",
+                                         "loaded", "connected", "identified")):
+            return "ok"
+        return ""
+
     def _set_status(self, value: str) -> None:
         status = self.query_one("#state", Static)
         status.update(value)
         status.display = bool(value)
+        self._set_tone(status, self._status_tone(value))
 
     def _selected(self) -> int:
         step = int(self.query_one("#step", Select).value)
@@ -3076,11 +3180,17 @@ class GoogleAITUI(App[None]):
             self._set_message("Complete the requested action on Android, then click Completed.")
         if self.linux_mode:
             if line == "Android device connected.":
-                self.query_one("#device", Static).update("Device  •  ADB Connected")
+                card = self.query_one("#device", Static)
+                card.update("Device  •  ADB Connected")
+                self._set_tone(card, "ok")
             elif line == "Google Play account verified.":
-                self.query_one("#account", Static).update("Account  •  Verified by offer check")
+                card = self.query_one("#account", Static)
+                card.update("Account  •  Verified by offer check")
+                self._set_tone(card, "ok")
             elif line == "Google Play account could not be verified.":
-                self.query_one("#account", Static).update("Account  •  Unverified")
+                card = self.query_one("#account", Static)
+                card.update("Account  •  Unverified")
+                self._set_tone(card, "warn")
             # The Linux stage adapter emits only categorized progress, not
             # raw device/account identities or untrusted Android output.
             return
@@ -3097,6 +3207,7 @@ class GoogleAITUI(App[None]):
             card = self.query_one("#device", Static)
             card.update("Device  •  Android connected (ADB)")
             card.tooltip = "Android connected (ADB)"
+            self._set_tone(card, "ok")
         android = re.fullmatch(
             r"\s*Android\s+([A-Za-z0-9._-]{1,16}) \(SDK ([0-9]{1,4})\), ABI ([A-Za-z0-9_-]{1,24})\s*",
             line,
@@ -3107,6 +3218,7 @@ class GoogleAITUI(App[None]):
             card = self.query_one("#device", Static)
             card.update(details)
             card.tooltip = details
+            self._set_tone(card, "ok")
         # Trust only the structured PowerShell "Account <email>" status line,
         # not arbitrary log messages containing an email address.
         account = re.match(
@@ -3118,9 +3230,9 @@ class GoogleAITUI(App[None]):
             if self._checked_device:
                 self._detected_account_device = self._checked_device
                 self._detected_account_hint = mask_email(self._verified_account)
-            self.query_one("#account", Static).update(
-                "Account  •  " + escape(mask_email(self._verified_account))
-            )
+            card = self.query_one("#account", Static)
+            card.update("Account  •  " + escape(mask_email(self._verified_account)))
+            self._set_tone(card, "ok")
 
     def _finished(self, step: int, outcome: Outcome, report: dict | None) -> None:
         catalog_only = step == 1 and (report or {}).get("account_binding_verified") is False

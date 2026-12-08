@@ -793,7 +793,10 @@ def parse_pro_stack_scan(output: str, limit: int = 30) -> list[dict] | None:
                     or not isinstance(offer, str) or len(offer) > 80
                     or not isinstance(label, str) or len(label) > 40):
                 return None
-            trials.append({"product": product, "offer": offer, "label": label})
+            entry = {"product": product, "offer": offer, "label": label}
+            if row.get("active") is True:
+                entry["active"] = True
+            trials.append(entry)
         return trials
     return None
 
@@ -805,11 +808,12 @@ def filter_pro_offer_review(trials: list[dict], mode: object = "all",
                             selected: list[int] | None = None) -> list[dict]:
     """Filter display rows only; never modify billing or checkout inputs."""
     if mode == "exclude15":
-        return [item for item in trials if item["product"] != PRO_15_MONTH_PRODUCT]
+        return [item for item in trials
+                if not item.get("active") and item["product"] != PRO_15_MONTH_PRODUCT]
     if mode == "custom":
         indices = set(selected or [])
         return [item for i, item in enumerate(trials) if i in indices]
-    return list(trials)
+    return [item for item in trials if not item.get("active")]
 
 
 def pro_stack_approval_message(trials: list[dict], account: str = "") -> str:
