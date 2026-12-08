@@ -290,14 +290,14 @@ class UltraUpgradeGuide(ModalScreen[None]):
     BINDINGS = [("escape", "dismiss_guide", "Close")]
     CSS = """
     UltraUpgradeGuide { align: center middle; }
-    #upgrade_guide_card { width: 74; max-width: 94%; height: auto; max-height: 95%;
+    #upgrade_guide_card { width: 74; max-width: 94%; height: 90%;
                           padding: 1 2; background: #15243a; border: round #3d6383; }
-    #upgrade_guide_scroll { height: auto; max-height: 1fr; overflow-y: auto; }
+    #upgrade_guide_scroll { height: 1fr; min-height: 0; overflow-y: auto; }
     #upgrade_guide_scroll Static { height: auto; margin-bottom: 1; }
     #upgrade_guide_scroll Link { height: auto; margin-bottom: 1; }
     #upgrade_guide_scroll Input, #upgrade_guide_scroll Select { margin-bottom: 1; }
     #upgrade_guide_scroll Button { width: 100%; }
-    #upgrade_guide_close { width: 100%; }
+    #upgrade_guide_close { width: 100%; height: 3; min-height: 3; dock: bottom; }
     """
 
     def __init__(self, serial: str = "") -> None:
