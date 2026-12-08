@@ -147,7 +147,14 @@ jobs:
               "33-ultra-review.png": "Ultra price review — synthetic bundle (Pro trials, Ultra last)",
               "34-ultra-opened.png": "Ultra checkout opened — manual Google Play steps (synthetic)",
               "35-account-picker-windows.png": "Choose account popup — Windows Switch Play & One",
-              "36-ultra-upgrade-review.png": "Pro to Ultra upgrade review — 20/30 TB and ReplacementMode",
+              "36-ultra-upgrade-review.png": "Pro to Ultra upgrade review — target plan and upgrade method",
+              "37-ultra-upgrade-ready.png": "Pro to Ultra — ready",
+              "38-ultra-upgrade-scanning.png": "Pro to Ultra — read-only scan (synthetic)",
+              "39-ultra-upgrade-legacy-scanning.png": "Pro to Ultra — Stop scan in Live Status (legacy)",
+              "40-ultra-upgrade-review-compact.png": "Pro to Ultra — review (90×20)",
+              "41-ultra-upgrade-opening.png": "Pro to Ultra — opening checkout (synthetic)",
+              "42-ultra-upgrade-opened.png": "Pro to Ultra — checkout opened, not confirmed (synthetic)",
+              "43-ultra-upgrade-blocked.png": "Pro to Ultra — no active subscription (synthetic)",
           }
           expected = sorted(previews)
           paths = sorted(p.name for p in Path('images').iterdir())
