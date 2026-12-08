@@ -25,7 +25,7 @@ from textual import on, work
 from textual.app import App, ComposeResult
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
-from textual.widgets import Button, Link, RichLog, Select, SelectionList, Static
+from textual.widgets import Button, Input, Link, RichLog, Select, SelectionList, Static
 
 from offer_discovery import parse_step1, offer_details
 from tui_core import STAGES, Outcome, UpdateStatus, check_toolkit_update, toolkit_build, \
@@ -36,6 +36,8 @@ from tui_core import STAGES, Outcome, UpdateStatus, check_toolkit_update, toolki
 from device_diagnostics import (
     ConnectionDiagnosis, ConnectionStatus, inspect_connection, locate_adb, open_google_one_listing, poll_connection,
 )
+from ultra_upgrade import review_dates
+from device_diagnostics import open_google_one_app
 from stage_history import latest_history, read_history, record_history
 from ultra_checkout import parse_scan, approval_digest, review_text, LAUNCHED, CHANGED, ULTRA, ULTRA_LABELS, AFTER_LAUNCH
 
@@ -283,47 +285,117 @@ class SetupNotice(ModalScreen[None]):
 
 
 class UltraUpgradeGuide(ModalScreen[None]):
-    """Guide an existing subscriber through Google's own plan-change UI."""
+    """Review observed subscription dates and open Google's official app."""
 
     BINDINGS = [("escape", "dismiss_guide", "Close")]
     CSS = """
     UltraUpgradeGuide { align: center middle; }
-    #upgrade_guide_card { width: 68; max-width: 94%; height: auto; max-height: 95%;
+    #upgrade_guide_card { width: 74; max-width: 94%; height: auto; max-height: 95%;
                           padding: 1 2; background: #15243a; border: round #3d6383; }
-    #upgrade_guide_scroll { height: auto; max-height: 65vh; overflow-y: auto; }
+    #upgrade_guide_scroll { height: auto; max-height: 1fr; overflow-y: auto; }
     #upgrade_guide_scroll Static { height: auto; margin-bottom: 1; }
     #upgrade_guide_scroll Link { height: auto; margin-bottom: 1; }
+    #upgrade_guide_scroll Input, #upgrade_guide_scroll Select { margin-bottom: 1; }
+    #upgrade_guide_scroll Button { width: 100%; }
     #upgrade_guide_close { width: 100%; }
     """
+
+    def __init__(self, serial: str = "") -> None:
+        super().__init__()
+        self.serial = serial
+        self.opening = False
 
     def compose(self) -> ComposeResult:
         with Vertical(id="upgrade_guide_card"):
             with VerticalScroll(id="upgrade_guide_scroll"):
                 yield Static("Upgrade existing Pro", classes="section")
-                yield Static(
-                    "1. On Android, open Google One with your intended Google account. "
-                    "Check your active Pro subscription and renewal date.\n\n"
-                    "2. Use Google One's plan-change screen to review available Ultra plans. "
-                    "If 20 TB or 30 TB is offered, review today's charge, any credit, "
-                    "the effective date and future renewal price.\n\n"
-                    "3. Confirm only in Google's official checkout. Then verify the new "
-                    "subscription in Google One or Google Play.\n\n"
-                    "If Google reports that your account is not eligible, stop. "
-                    "No fixed conversion, discount or refund is guaranteed. "
-                    "This guide does not scan, purchase or verify activation.",
-                    markup=False,
-                )
+                yield Static("Verify the active account and Pro plan in Google One first. "
+                             "Enter dates shown by Google; this review does not read private "
+                             "subscription data or confirm eligibility.", markup=False)
+                yield Button("Open Google One on Android", id="upgrade_open_app", variant="primary")
+                yield Static("", id="upgrade_app_status", markup=False)
                 yield Link("Inspect subscription in Google Play",
                            url="https://play.google.com/store/account/subscriptions",
                            id="upgrade_inspect_link")
+                yield Static("Pro expiry / renewal date (YYYY-MM-DD)", markup=False)
+                yield Input(placeholder="YYYY-MM-DD", id="upgrade_pro_end")
+                yield Static("Target plan (availability must be verified in Google One)", markup=False)
+                yield Select([("Ultra 20 TB", "20"), ("Ultra 30 TB", "30")],
+                             value="30", allow_blank=False, id="upgrade_target")
+                yield Static("Amount due today (as shown by Google; optional)", markup=False)
+                yield Input(placeholder="Amount and currency", id="upgrade_due")
+                yield Static("Quoted next charge date (optional)", markup=False)
+                yield Input(placeholder="YYYY-MM-DD", id="upgrade_next_charge")
+                yield Button("Review entered details", id="upgrade_review")
+                yield Static("", id="upgrade_review_result", markup=False)
+                yield Static("Use Google's own plan-change screen to select the target and review "
+                             "today's charge, any credit and renewal terms. Confirm only there. "
+                             "Stop if Google rejects eligibility. No conversion, refund or activation "
+                             "is guaranteed.", markup=False)
                 yield Link("Review Google One plans",
                            url="https://one.google.com/about/plans",
                            id="upgrade_plans_link")
             yield Button("Close", id="upgrade_guide_close", variant="primary")
 
+    @on(Button.Pressed, "#upgrade_review")
+    def review(self) -> None:
+        result = self.query_one("#upgrade_review_result", Static)
+        try:
+            remaining, quoted = review_dates(
+                self.query_one("#upgrade_pro_end", Input).value,
+                self.query_one("#upgrade_next_charge", Input).value,
+            )
+        except ValueError as exc:
+            result.update(str(exc))
+            return
+        tier = self.query_one("#upgrade_target", Select).value
+        due = self.query_one("#upgrade_due", Input).value.strip()[:80] or "Not entered"
+        quoted_text = "Not entered" if quoted is None else f"{quoted} calendar days"
+        result.update(f"User-entered review (not verified by toolkit): Pro remaining: {remaining} days. "
+                      f"Target: Ultra {tier} TB. Due today: {due}. "
+                      f"Quoted next charge in: {quoted_text}. "
+                      "Check all terms in Google One before confirming.")
+
+    @on(Input.Changed)
+    @on(Select.Changed, "#upgrade_target")
+    def clear_review(self) -> None:
+        if len(self.query("#upgrade_review_result")):
+            self.query_one("#upgrade_review_result", Static).update("")
+
+    @on(Button.Pressed, "#upgrade_open_app")
+    def open_app_pressed(self) -> None:
+        if self.opening:
+            return
+        self.opening = True
+        self.query_one("#upgrade_open_app", Button).disabled = True
+        self.query_one("#upgrade_app_status", Static).update("Opening official Google One app...")
+        self.open_app_worker()
+
+    @work(thread=True, exclusive=True)
+    def open_app_worker(self) -> None:
+        try:
+            status = open_google_one_app(self.serial)
+        except (OSError, RuntimeError, ValueError):
+            status = "launch_failed"
+        self.app.call_from_thread(self.app_opened, status)
+
+    def app_opened(self, status: str) -> None:
+        messages = {
+            "opened": "Google One opened. Confirm the account and navigate to Change plan on Android.",
+            "missing_adb": "ADB not found. Connect Android or open Google One manually.",
+            "device_offline": "Selected Android device is offline.",
+            "multiple_devices": "More than one Android device. Select the intended account/device first.",
+            "app_unavailable": "Google One is not installed or enabled on the device.",
+        }
+        self.opening = False
+        self.query_one("#upgrade_open_app", Button).disabled = False
+        self.query_one("#upgrade_app_status", Static).update(
+            messages.get(status, "Could not open Google One. Open it manually."))
+
     @on(Button.Pressed, "#upgrade_guide_close")
     def action_dismiss_guide(self) -> None:
-        self.dismiss(None)
+        if not self.opening:
+            self.dismiss(None)
 
 
 class MissingAppNotice(SetupNotice):
@@ -1407,7 +1479,7 @@ class GoogleAITUI(App[None]):
     def upgrade_existing_pressed(self) -> None:
         if self.busy or self._diagnosing or self._accounts_loading:
             return
-        self.push_screen(UltraUpgradeGuide())
+        self.push_screen(UltraUpgradeGuide(self._selected_account_device or ""))
 
     @on(Button.Pressed, "#advanced_toggle")
     def advanced_pressed(self) -> None:
