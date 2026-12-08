@@ -1,6 +1,6 @@
 # ePlus AI Toolkit — Filipino
 
-<!-- Source README.md git-blob: cb16c14d77e838c5e51795dde76e00beca202acf -->
+<!-- Source README.md git-blob: 09e1cc848cd1a0aa76bb781123d05bd22d4d0948 -->
 
 [English](README.md) · [Tiếng Việt](README.vi.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md) · [Bahasa Indonesia](README.id.md) · **Filipino** · [Русский](README.ru.md)
 
@@ -11,6 +11,8 @@ Toolkit sa terminal para sa **Windows, macOS at Linux** upang suriin ang mga alo
 
 > [!CAUTION]
 > Maaaring singilin ngayon ng Google Play ang buong buwanang bayad. Bago magkumpirma sa Android, tingnan ang account, halagang babayaran at petsa ng pag-renew. Ang pagbukas ng payment screen ay hindi patunay ng activation o refund.
+
+**May Pro subscription ka na?** Gamitin ang **Ultra → Upgrade existing Pro** para sa [opisyal na checklist ng upgrade](docs/ultra-upgrade-research.md). Hindi ito nag-i-scan o nagsisimula ng pagbili; tingnan ang aktuwal na presyo, eligibility at petsa ng renewal sa Google One.
 
 ![Pinakabagong dashboard ng ePlus AI Toolkit](images/terminal-ui-overview.png)
 
