@@ -654,9 +654,13 @@ def _launch_package_ui(package: str, *, check_installed: bool = True) -> bool:
         line.startswith("package:") for line in sh("shell", f"pm path {package}", timeout=15).splitlines()
     ):
         return False
-    launcher = sh(
-        "shell", "cmd package resolve-activity --brief -a android.intent.action.MAIN "
-        f"-c android.intent.category.LAUNCHER -p {package}", timeout=8)
+    launcher = ""
+    try:
+        launcher = sh(
+            "shell", "cmd package resolve-activity --brief -a android.intent.action.MAIN "
+            f"-c android.intent.category.LAUNCHER -p {package}", timeout=15)
+    except (subprocess.TimeoutExpired, RuntimeError):
+        launcher = ""
     component = re.search(rf"^{re.escape(package)}/[A-Za-z0-9_.$]+\s*$", launcher, re.MULTILINE)
     if component:
         target = component.group().strip()
@@ -695,6 +699,29 @@ def _active_email_from_home(items: list[dict]) -> str | None:
     return None
 
 
+def _popup_header_bounds(items: list[dict]) -> list[tuple[int, int, int, int]]:
+    boxes = []
+    for item in items:
+        rid = item["rid"]
+        desc_cf = item["desc"].casefold()
+        if (
+            rid.endswith((
+                ":id/og_compact_header",
+                ":id/og_bento_account_management_header_container",
+                ":id/og_compact_header_secondary_text",
+            ))
+            or _ACTIVE_ACCOUNT_PREFIX_RE.match(item["desc"])
+            or any(lbl in desc_cf for lbl in (*EXPAND_ACCOUNT_LIST_LABELS, *COLLAPSED_STOP_LABELS))
+        ):
+            boxes.append(item["bounds"])
+    return boxes
+
+
+def _in_any_box(item: dict, boxes: list[tuple[int, int, int, int]]) -> bool:
+    x, y = item["x"], item["y"]
+    return any(x1 <= x <= x2 and y1 <= y <= y2 for x1, y1, x2, y2 in boxes)
+
+
 def _popup_header_active_email(items: list[dict]) -> str | None:
     for item in items:
         if item["rid"].endswith(":id/og_compact_header_secondary_text"):
@@ -705,7 +732,40 @@ def _popup_header_active_email(items: list[dict]) -> str | None:
             emails = _emails_in_text(item["desc"])
             if len(emails) == 1:
                 return next(iter(emails))
+    boxes = _popup_header_bounds(items)
+    if boxes:
+        emails: set[str] = set()
+        for item in items:
+            if _in_any_box(item, boxes):
+                emails.update(_emails_in_text(item["text"]))
+        if len(emails) == 1:
+            return next(iter(emails))
     return None
+
+
+def _is_account_popup_open(items: list[dict]) -> bool:
+    if _find_expand_node(items) is not None:
+        return True
+    for item in items:
+        if item["rid"].endswith((
+            ":id/og_bento_menu_content_container",
+            ":id/og_compact_header",
+            ":id/og_compact_header_secondary_text",
+            ":id/og_secondary_account_information",
+            ":id/og_bento_available_account_root",
+            ":id/og_bento_toolbar_close_button",
+        )):
+            return True
+        combined = f"{item['text']} {item['desc']}".casefold()
+        if any(marker in combined for marker in (
+            "manage your google account",
+            "add another account",
+            "manage accounts on this device",
+            "collapse account list",
+            "expand account list",
+        )):
+            return True
+    return False
 
 
 def _find_expand_node(items: list[dict]) -> dict | None:
@@ -736,11 +796,20 @@ def _switch_profile_in_app(package: str, target_email: str) -> str:
     if not _launch_package_ui(package):
         return "app_missing"
     xml = ""
-    for attempt in range(3):
-        xml = ui_xml()
-        if f'package="{package}"' in xml and _find_avatar_node(_rich_nodes(xml)):
-            break
-        if attempt < 2:
+    for attempt in range(4):
+        try:
+            xml = ui_xml()
+        except UICaptureError:
+            if attempt < 3:
+                time.sleep(2)
+                continue
+            raise
+        items = _rich_nodes(xml)
+        if f'package="{package}"' in xml and _find_avatar_node(items):
+            # Play Store sometimes renders the avatar button before attaching the signed-in email desc.
+            if _active_email_from_home(items) is not None or attempt >= 1:
+                break
+        if attempt < 3:
             time.sleep(2)
     if f'package="{package}"' not in xml:
         return "launch_failed"
@@ -754,18 +823,27 @@ def _switch_profile_in_app(package: str, target_email: str) -> str:
     tap(avatar["x"], avatar["y"])
     time.sleep(2.5)
     tapped = False
-    for step_idx in range(5):
+    for step_idx in range(6):
         popup_xml = ui_xml()
         popup_items = _rich_nodes(popup_xml)
+        if not _is_account_popup_open(popup_items):
+            if step_idx == 0:
+                refreshed = _find_avatar_node(popup_items) or avatar
+                tap(refreshed["x"], refreshed["y"])
+                time.sleep(2.5)
+                continue
+            return "target_not_found"
         if _popup_header_active_email(popup_items) == target_email:
             sh("shell", "input keyevent 4", timeout=8)
             time.sleep(1)
             return "already_active"
+        header_boxes = _popup_header_bounds(popup_items)
         match_node = next(
             (
                 item for item in popup_items
                 if item["text"].casefold() == target_email
                 and not item["rid"].endswith(":id/og_compact_header_secondary_text")
+                and not _in_any_box(item, header_boxes)
             ),
             None,
         )
@@ -779,18 +857,17 @@ def _switch_profile_in_app(package: str, target_email: str) -> str:
             tap(expand_node["x"], expand_node["y"])
             time.sleep(2)
             continue
-        if step_idx >= 1:
-            _swipe_account_menu(popup_items)
-            time.sleep(1.5)
+        _swipe_account_menu(popup_items)
+        time.sleep(1.5)
     if not tapped:
         sh("shell", "input keyevent 4", timeout=8)
         return "target_not_found"
 
-    for attempt in range(2):
+    for attempt in range(3):
         after_items = _rich_nodes(ui_xml())
-        if _active_email_from_home(after_items) == target_email:
+        if not _is_account_popup_open(after_items) and _active_email_from_home(after_items) == target_email:
             return "switched"
-        if attempt == 0:
+        if attempt < 2:
             time.sleep(1.5)
     return "switch_unverified"
 

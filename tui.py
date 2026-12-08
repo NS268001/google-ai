@@ -723,7 +723,7 @@ class AccountPicker(ModalScreen[object]):
         error_status = "runtime_lookup_failed"
         try:
             raw = self.app._account_runtime_value(
-                "switch-play-accounts", self.serial, account=account, timeout=90,
+                "switch-play-accounts", self.serial, account=account, timeout=150,
             )
             parsed = json.loads(raw)
             if isinstance(parsed, dict):
@@ -941,6 +941,7 @@ class GoogleAITUI(App[None]):
         border: none; background: #10222f; color: #d6e5f0;
     }
     #dashboard_footer #exit { margin-right: 0; }
+    #dashboard_footer #debug.active { color: #59e2ee; text-style: bold; }
     #dashboard_footer Button:focus, #dashboard_footer Button:hover { color: #59e2ee; }
     #screen { height: 1fr; min-height: 0; padding: 0 1; }
     #screen .group_panel Button, #choose_account { border: round #557287; background: #10222f; }
@@ -1695,6 +1696,7 @@ class GoogleAITUI(App[None]):
                 "Offer checks can change Android settings. Use Diagnose Android connection to inspect USB first."
             )
         self.query_one("#debug_log", RichLog).display = self.debug_visible
+        self._sync_debug_title()
         if self.start_sequence or self.show_advanced:
             self._show_group("ultra")
         elif self.initial_tab != "settings":
@@ -3087,6 +3089,11 @@ class GoogleAITUI(App[None]):
             except (OSError, ValueError):
                 self._set_message("Could not continue the Android prompt. See Debug.")
 
+    def _sync_debug_title(self) -> None:
+        log = self.query_one("#debug_log", RichLog)
+        log.border_title = "Technical log" if self._last_output else "Technical log (no output yet)"
+        self.query_one("#debug", Button).set_class(self.debug_visible, "active")
+
     @on(Button.Pressed, "#debug")
     def debug_pressed(self) -> None:
         self.action_toggle_debug()
@@ -3095,6 +3102,7 @@ class GoogleAITUI(App[None]):
         self.debug_visible = not self.debug_visible
         log = self.query_one("#debug_log", RichLog)
         log.display = self.debug_visible
+        self._sync_debug_title()
         if self.debug_visible:
             # Rebuild from the bounded current-run buffer: lines received while
             # details were hidden must not disappear or be duplicated.
@@ -3196,6 +3204,7 @@ class GoogleAITUI(App[None]):
         self._last_output.clear()
         self._run_output.clear()
         self.query_one("#debug_log", RichLog).clear()
+        self._sync_debug_title()
         self.query_one("#offer_view", RichLog).clear()
         self.query_one("#offer_view", RichLog).display = False
         self.query_one("#offers_title", Static).display = False
@@ -3388,6 +3397,7 @@ class GoogleAITUI(App[None]):
     def _record_internal_diagnostic(self, diagnostic: str) -> None:
         # Do not add to _run_output: protocol parsing only accepts child output.
         self._last_output.append(diagnostic)
+        self._sync_debug_title()
         if self.debug_visible:
             self.query_one("#debug_log", RichLog).write(diagnostic, scroll_end=True)
 
@@ -3429,6 +3439,7 @@ class GoogleAITUI(App[None]):
         # EPLUS_ISSUE codes in the visible RichLog, even when Debug is open.
         visible_line = redact_diagnostic(readable_issue_line(line), self._checked_device, source=line)
         self._last_output.append(visible_line)
+        self._sync_debug_title()
         self._run_output.append(line)
         self._last_activity_at = time.monotonic()
         lower = line.lower()

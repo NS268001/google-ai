@@ -243,7 +243,10 @@ class DeviceDiagnosticsTests(unittest.TestCase):
             'text="first@example.com" bounds="[324,355][841,414]"/></hierarchy>'
         )
         play_expanded = (
-            '<hierarchy><node package="com.android.vending" text="target@example.com" '
+            '<hierarchy><node package="com.android.vending" '
+            'content-desc="Signed in as First User first@example.com&#10;Account list expanded.&#10;Collapse account list." '
+            'bounds="[78,234][841,540]"/>'
+            '<node package="com.android.vending" text="target@example.com" '
             'bounds="[228,813][621,858]"/></hierarchy>'
         )
         play_switched = (

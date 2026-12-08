@@ -3094,7 +3094,7 @@ class TextualSmokeTests(unittest.IsolatedAsyncioTestCase):
                         await app.workers.wait_for_complete()
                     await pilot.pause()
                     lookup.assert_called_once_with(
-                        "switch-play-accounts", "emulator-5554", account="second@example.com", timeout=90,
+                        "switch-play-accounts", "emulator-5554", account="second@example.com", timeout=150,
                     )
                     self.assertIs(app.screen, picker)
                     status_box = picker.query_one("#account_switch_status", Static)
