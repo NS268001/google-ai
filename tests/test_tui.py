@@ -2141,6 +2141,20 @@ class TextualSmokeTests(unittest.IsolatedAsyncioTestCase):
                     self.assertIsInstance(app.screen, UltraUpgradeGuide)
                     self.assertIsInstance(app.screen.query_one("#upgrade_inspect_link"), Link)
                     self.assertIsInstance(app.screen.query_one("#upgrade_plans_link"), Link)
+                    from datetime import date, timedelta
+                    from textual.widgets import Input, Select
+                    screen = app.screen
+                    screen.query_one("#upgrade_pro_end", Input).value = (
+                        date.today() + timedelta(days=365)
+                    ).isoformat()
+                    screen.query_one("#upgrade_target", Select).value = "20"
+                    screen.query_one("#upgrade_due", Input).value = "USD 99.99"
+                    await pilot.pause()
+                    screen.review()
+                    review = str(screen.query_one("#upgrade_review_result").render())
+                    self.assertIn("365 days", review)
+                    self.assertIn("Ultra 20 TB", review)
+                    self.assertIn("USD 99.99", review)
                     await pilot.click("#upgrade_guide_close")
                     await pilot.pause()
                     self.assertNotIsInstance(app.screen, UltraUpgradeGuide)
