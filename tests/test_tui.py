@@ -2336,7 +2336,9 @@ class TextualSmokeTests(unittest.IsolatedAsyncioTestCase):
                         mode_select.value = WITH_TIME_PRORATION
                         await pilot.pause()
                         summary = str(screen.query_one("#pro_ultra_summary", Static).render())
-                        self.assertIn("EXPERIMENTAL mode WITH_TIME_PRORATION (1)", summary)
+                        self.assertIn("Upgrade method: Convert remaining subscription time", summary)
+                        self.assertIn("Experimental upgrade option", summary)
+                        self.assertNotIn("WITH_TIME_PRORATION", summary)
                         self.assertIn("may reject this mode with code=5", summary)
                         self.assertNotIn("$0", summary)
                         for btn_id in ("#pro_ultra_cancel", "#pro_ultra_continue"):
