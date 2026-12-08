@@ -3102,7 +3102,13 @@ class TextualSmokeTests(unittest.IsolatedAsyncioTestCase):
                     rendered = str(status_box.render())
                     self.assertNotIn("second@example.com", rendered)
                     self.assertIn("Google One", rendered)
-                    self.assertFalse(picker.query_one("#account_switch", Button).disabled)
+                    switch_button = picker.query_one("#account_switch", Button)
+                    self.assertFalse(switch_button.disabled)
+
+                    # Textual ignores another click while its press animation is active.
+                    # A mocked worker can finish before that animation has elapsed.
+                    await pilot.pause(switch_button.active_effect_duration + 0.05)
+                    self.assertFalse(switch_button.has_class("-active"))
 
                     # Successful switch updates TUI target while keeping offer verification reset.
                     with patch.object(
@@ -3115,11 +3121,15 @@ class TextualSmokeTests(unittest.IsolatedAsyncioTestCase):
                             "google_one": "switched",
                             "multi_account": True,
                         }),
-                    ):
+                    ) as retry_lookup:
                         picker.query_one("#account_choice", Select).value = "first@example.com"
+                        await pilot.pause()
                         self.assertTrue(await pilot.click("#account_switch"))
                         await app.workers.wait_for_complete()
                     await pilot.pause()
+                    retry_lookup.assert_called_once_with(
+                        "switch-play-accounts", "emulator-5554", account="first@example.com", timeout=150,
+                    )
                     self.assertIsNot(app.screen, picker)
                     self.assertEqual(app._selected_account, "first@example.com")
                     self.assertFalse(app._offer_check_ready)
