@@ -6,20 +6,22 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from tui import GoogleAITUI, ProOfferReview, Approval  # noqa: E402
+from tui import AccountPicker, Approval, GoogleAITUI, ProOfferReview, ProToUltraReview  # noqa: E402
 from ultra_checkout import (ULTRA, LAUNCHED, review_text,  # noqa: E402
                             select_offers, public_rows)
 from rich.markup import escape  # noqa: E402
-from tui_core import Outcome  # noqa: E402
+from tui_core import Outcome, account_picker_options  # noqa: E402
 from device_diagnostics import ConnectionStatus  # noqa: E402
 from textual.widgets import Button, Select, SelectionList, Static  # noqa: E402
 
 SCENARIOS = {"startup", "disconnected", "offer_found", "step_picker", "approval", "review",
              "linux_startup", "linux_step_picker", "sku_offers", "sku_missing",
              "sku_extra_steps",
-             "environment_ready", "adb_missing", "account_picker", "offer_error", "offer_running", "approval_3", "approval_4", "review_3", "review_4", "retry_3", "account_unverified", "approval_2", "direct_step_picker",
+             "environment_ready", "adb_missing", "account_picker", "account_picker_windows",
+             "offer_error", "offer_running", "approval_3", "approval_4", "review_3", "review_4",
+             "retry_3", "account_unverified", "approval_2", "direct_step_picker",
              "pro_startup", "pro_review_all", "pro_review_exclude15", "pro_review_custom",
-             "ultra_review", "ultra_opened"}
+             "ultra_review", "ultra_opened", "ultra_upgrade_review"}
 
 
 def _fixture_phase(micros, formatted, period):
@@ -111,13 +113,40 @@ class PreviewApp(GoogleAITUI):
     def prepare_scenario(self):
         if scenario in {"startup", "linux_startup", "pro_startup"}:
             return
-        if scenario in {"ultra_review", "ultra_opened"}:
+        if scenario in {"ultra_review", "ultra_opened", "ultra_upgrade_review"}:
             self._show_group("ultra")
             if scenario == "ultra_review":
                 self._set_ultra_state("Review")
                 rows = public_rows(select_offers(ULTRA_BUNDLE_FIXTURE, ULTRA))
                 self.push_screen(Approval("Review Ultra checkout (paid)",
                                           escape(review_text(rows, "p***@example.invalid"))))
+            elif scenario == "ultra_upgrade_review":
+                self._set_ultra_state("Review")
+                scan_data = {
+                    "sources": [{
+                        "source_product": "g1.2tb.ai.subs_variant",
+                        "products": ["g1.2tb.ai.subs_variant"],
+                        "auto_renewing": True,
+                        "eligible": True,
+                        "reason": "",
+                        "purchased_at": "2026-12-08",
+                    }],
+                    "ultra_offers": [
+                        {
+                            "product": ULTRA,
+                            "offer": "",
+                            "label": "30 TB",
+                            "phases": [{"formatted": "$199.99", "currency": "USD", "micros": 199990000, "period": "P1M"}],
+                        },
+                        {
+                            "product": "g1.20tb.v2",
+                            "offer": "",
+                            "label": "20 TB",
+                            "phases": [{"formatted": "$149.99", "currency": "USD", "micros": 149990000, "period": "P1M"}],
+                        },
+                    ],
+                }
+                self.push_screen(ProToUltraReview(scan_data, "p***@example.invalid", preferred_product=ULTRA))
             else:
                 # Real completion handler with a synthetic launch marker; nothing is opened.
                 step, locks = self._lock_pro_controls("Open Ultra checkout", "SIMULATED", ultra=True)
@@ -156,6 +185,16 @@ class PreviewApp(GoogleAITUI):
         if scenario == "account_picker":
             self._account_candidates_loaded(["preview.one@example.invalid",
                                              "preview.two@example.invalid"], "emulator-5554")
+            return
+        if scenario == "account_picker_windows":
+            accounts = ["preview.one@example.invalid", "preview.two@example.invalid"]
+            self.push_screen(AccountPicker(
+                account_picker_options(accounts),
+                can_remove=True,
+                can_switch=True,
+                serial="emulator-5554",
+                current_account=accounts[0],
+            ))
             return
         if scenario == "offer_error":
             self._finished(1, Outcome("tool_error", "Offer check failed (SIMULATED)",

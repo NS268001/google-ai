@@ -146,6 +146,8 @@ jobs:
               "31-pro-review-compact.png": "Pro review — compact terminal (90×20)",
               "33-ultra-review.png": "Ultra price review — synthetic bundle (Pro trials, Ultra last)",
               "34-ultra-opened.png": "Ultra checkout opened — manual Google Play steps (synthetic)",
+              "35-account-picker-windows.png": "Choose account popup — Windows Switch Play & One",
+              "36-ultra-upgrade-review.png": "Pro to Ultra upgrade review — 20/30 TB and ReplacementMode",
           }
           expected = sorted(previews)
           paths = sorted(p.name for p in Path('images').iterdir())

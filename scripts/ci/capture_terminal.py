@@ -85,6 +85,12 @@ CASES = [
       "Ultra 30 TB:", "$199.99", "Estimated due today", "Continue", "Cancel")),
     ("34-ultra-opened", "ultra_opened", 110, 35,
      ("Ultra · Completed", "Ultra · Checkout opened", "nothing is confirmed yet", "Live Status")),
+    ("35-account-picker-windows", "account_picker_windows", 120, 42,
+     ("Google accounts on this device", "Toolkit target account", "pr***e@example.invalid",
+      "Remove account in Android", "Use selected account", "Switch Play & One")),
+    ("36-ultra-upgrade-review", "ultra_upgrade_review", 120, 42,
+     ("Review Pro", "Active Pro subscription to replace", "Target Ultra plan", "Replacement mode",
+      "CHARGE_FULL_PRICE (5)", "g1.2tb.ai.subs_variant", "Cancel", "Continue")),
 ]
 
 

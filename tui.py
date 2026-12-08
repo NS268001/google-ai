@@ -3090,9 +3090,14 @@ class GoogleAITUI(App[None]):
                 self._set_message("Could not continue the Android prompt. See Debug.")
 
     def _sync_debug_title(self) -> None:
-        log = self.query_one("#debug_log", RichLog)
-        log.border_title = "Technical log" if self._last_output else "Technical log (no output yet)"
-        self.query_one("#debug", Button).set_class(self.debug_visible, "active")
+        if not self.is_running or not self.screen_stack:
+            return
+        logs = self.query("#debug_log")
+        buttons = self.query("#debug")
+        if logs:
+            logs.first().border_title = "Technical log" if self._last_output else "Technical log (no output yet)"
+        if buttons:
+            buttons.first().set_class(self.debug_visible, "active")
 
     @on(Button.Pressed, "#debug")
     def debug_pressed(self) -> None:
