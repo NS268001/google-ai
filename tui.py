@@ -405,6 +405,9 @@ class ProToUltraReview(ModalScreen[tuple[str, str, str, int] | None]):
     }
     #pro_ultra_actions { height: 3; min-height: 3; dock: bottom; align-horizontal: right; }
     #pro_ultra_actions Button { margin-left: 1; }
+    ProToUltraReview.compact #pro_ultra_card { height: 100%; }
+    ProToUltraReview.compact #pro_ultra_title { margin: 0; }
+    ProToUltraReview.compact #pro_ultra_scroll Select { margin-bottom: 0; }
     """
 
     def __init__(self, scan_data: dict, account: str, *, preferred_product: str = "") -> None:
@@ -465,7 +468,11 @@ class ProToUltraReview(ModalScreen[tuple[str, str, str, int] | None]):
                 yield Button("Continue", id="pro_ultra_continue", variant="warning")
 
     def on_mount(self) -> None:
+        self.set_class(self.app.size.height <= 22, "compact")
         self._refresh_summary()
+
+    def on_resize(self, event) -> None:
+        self.set_class(event.size.height <= 22, "compact")
 
     @on(Select.Changed, "#pro_ultra_source")
     @on(Select.Changed, "#pro_ultra_target")
