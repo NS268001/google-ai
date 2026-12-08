@@ -2335,6 +2335,13 @@ class TextualSmokeTests(unittest.IsolatedAsyncioTestCase):
                         screen = app.screen
                         mode_select = screen.query_one("#pro_ultra_mode", Select)
                         self.assertEqual(mode_select.value, CHARGE_FULL_PRICE)
+                        # All three selectors must be visible before scrolling,
+                        # including the compact 90x20 review screenshot.
+                        viewport = screen.query_one("#pro_ultra_scroll").content_region
+                        for selector in ("#pro_ultra_source", "#pro_ultra_target", "#pro_ultra_mode"):
+                            control = screen.query_one(selector, Select)
+                            self.assertGreaterEqual(control.region.y, viewport.y)
+                            self.assertLessEqual(control.region.bottom, viewport.bottom)
                         screen.query_one("#pro_ultra_target", Select).value = "g1.20tb.v2"
                         mode_select.value = WITH_TIME_PRORATION
                         await pilot.pause()
