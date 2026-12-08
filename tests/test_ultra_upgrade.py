@@ -17,7 +17,7 @@ from ultra_upgrade import (
     UPGRADE_CHANGED, UPGRADE_LAUNCHED, UPGRADE_SCAN, WITHOUT_PRORATION,
     WITH_TIME_PRORATION, build_upgrade_launch_message, main, parse_upgrade_scan,
     review_dates, run, select_ultra_quotes, select_upgrade_sources,
-    upgrade_approval_digest, upgrade_review_text,
+    upgrade_approval_digest, upgrade_review_text, replacement_mode_label,
 )
 
 ULTRA20 = "g1.20tb.v2"
@@ -353,6 +353,20 @@ class UltraUpgradeTests(unittest.TestCase):
         body = FRIDA_JS.split("onQueryPurchasesResponse: function(result, list) {", 1)[1].split("onQueryPurchasesResponse:", 1)[0]
         self.assertIn("L(dexLoader);", body.split("Purchase", 1)[0])
 
+    def test_upgrade_method_labels(self):
+        expected = {
+            CHARGE_FULL_PRICE: "Pay full price today (Default)",
+            WITH_TIME_PRORATION: "Convert remaining subscription time",
+            CHARGE_PRORATED_PRICE: "Pay the prorated difference",
+            WITHOUT_PRORATION: "Switch now, keep renewal date",
+            DEFERRED: "Switch at next renewal",
+        }
+        self.assertEqual(set(expected), set(REPLACEMENT_MODES))
+        for mode, label in expected.items():
+            with self.subTest(mode=mode):
+                self.assertEqual(replacement_mode_label(mode), label)
+                self.assertNotIn(REPLACEMENT_MODES[mode][0], label)
+
     def test_replacement_modes_bind_approval_digest_and_reject_invalid_or_cross_mode(self):
         purchases = [_purchase(["g1.2tb.ai.12months_eft"], token="SECRET-PRO-TOKEN")]
         offers = [_ultra_offer(ULTRA20, 99990000, token="SECRET-20TB")]
@@ -365,7 +379,8 @@ class UltraUpgradeTests(unittest.TestCase):
             with self.subTest(mode=mode):
                 digest = upgrade_approval_digest(source["products"], ultra_20, mode)
                 summary = upgrade_review_text(source, ultra_20, "te***@example.com", replacement_mode=mode)
-                self.assertIn(REPLACEMENT_MODES[mode][0], summary)
+                self.assertIn(replacement_mode_label(mode), summary)
+                self.assertNotIn(REPLACEMENT_MODES[mode][0], summary)
                 self.assertIn("Google Play", summary)
                 if mode != CHARGE_FULL_PRICE:
                     self.assertNotIn("$0", summary)
