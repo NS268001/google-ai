@@ -282,6 +282,50 @@ class SetupNotice(ModalScreen[None]):
         self.dismiss(None)
 
 
+class UltraUpgradeGuide(ModalScreen[None]):
+    """Guide an existing subscriber through Google's own plan-change UI."""
+
+    BINDINGS = [("escape", "dismiss_guide", "Close")]
+    CSS = """
+    UltraUpgradeGuide { align: center middle; }
+    #upgrade_guide_card { width: 68; max-width: 94%; height: auto; max-height: 95%;
+                          padding: 1 2; background: #15243a; border: round #3d6383; }
+    #upgrade_guide_scroll { height: auto; max-height: 65vh; overflow-y: auto; }
+    #upgrade_guide_scroll Static { height: auto; margin-bottom: 1; }
+    #upgrade_guide_scroll Link { height: auto; margin-bottom: 1; }
+    #upgrade_guide_close { width: 100%; }
+    """
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="upgrade_guide_card"):
+            with VerticalScroll(id="upgrade_guide_scroll"):
+                yield Static("Upgrade existing Pro", classes="section")
+                yield Static(
+                    "1. On Android, open Google One with your intended Google account. "
+                    "Check your active Pro subscription and renewal date.\n\n"
+                    "2. Use Google One's plan-change screen to review available Ultra plans. "
+                    "If 20 TB or 30 TB is offered, review today's charge, any credit, "
+                    "the effective date and future renewal price.\n\n"
+                    "3. Confirm only in Google's official checkout. Then verify the new "
+                    "subscription in Google One or Google Play.\n\n"
+                    "If Google reports that your account is not eligible, stop. "
+                    "No fixed conversion, discount or refund is guaranteed. "
+                    "This guide does not scan, purchase or verify activation.",
+                    markup=False,
+                )
+                yield Link("Inspect subscription in Google Play",
+                           url="https://play.google.com/store/account/subscriptions",
+                           id="upgrade_inspect_link")
+                yield Link("Review Google One plans",
+                           url="https://one.google.com/about/plans",
+                           id="upgrade_plans_link")
+            yield Button("Close", id="upgrade_guide_close", variant="primary")
+
+    @on(Button.Pressed, "#upgrade_guide_close")
+    def action_dismiss_guide(self) -> None:
+        self.dismiss(None)
+
+
 class MissingAppNotice(SetupNotice):
     CSS = SetupNotice.CSS + """
     MissingAppNotice { align: center middle; }
@@ -611,6 +655,11 @@ class GoogleAITUI(App[None]):
     #ultra_product > SelectCurrent { border: round #3d5a73; background: #10222f; padding: 0 1; }
     #ultra_product:focus > SelectCurrent { border: round #59e2ee; }
     #ultra_warning { height: auto; color: #f4c775; }
+    #ultra_method_row { height: 1; }
+    #welcome_panel #upgrade_existing {
+        width: auto; min-width: 0; height: 1; min-height: 1; margin-left: 2;
+        border: none; padding: 0; color: #59e2ee; text-style: underline;
+    }
     #welcome_panel #advanced_toggle {
         display: block; width: auto; min-width: 0; height: 1; min-height: 1;
         border: none; padding: 0; color: #59e2ee; text-style: underline;
@@ -789,7 +838,9 @@ class GoogleAITUI(App[None]):
                     with Vertical(id="welcome_panel", classes="group_panel"):
                         yield Static("ULTRA", id="welcome")
                         yield Static("Choose a step to manage Ultra on the selected Play account.", id="quick_hint")
-                        yield Button("Legacy steps  +", id="advanced_toggle")
+                        with Horizontal(id="ultra_method_row"):
+                            yield Button("Legacy steps  +", id="advanced_toggle")
+                            yield Button("Upgrade existing Pro", id="upgrade_existing")
                         yield Static("Paid Ultra · Full price may be charged. Refunds are not guaranteed.", id="ultra_warning", markup=False)
                         with Horizontal(id="ultra_direct_row"):
                             yield Select(
@@ -1352,6 +1403,12 @@ class GoogleAITUI(App[None]):
                 self._set_message(guidance)
             self.push_screen(ConnectionNotice(title, guidance))
 
+    @on(Button.Pressed, "#upgrade_existing")
+    def upgrade_existing_pressed(self) -> None:
+        if self.busy or self._diagnosing or self._accounts_loading:
+            return
+        self.push_screen(UltraUpgradeGuide())
+
     @on(Button.Pressed, "#advanced_toggle")
     def advanced_pressed(self) -> None:
         if self.busy or self._diagnosing or self._accounts_loading:
@@ -1388,6 +1445,7 @@ class GoogleAITUI(App[None]):
             self.query_one("#ultra_checkout", Button).disabled = disabled
             self.query_one("#ultra_product", Select).disabled = disabled
             self.query_one("#advanced_toggle", Button).disabled = disabled
+            self.query_one("#upgrade_existing", Button).disabled = disabled
         if len(self.query("#review_step2")):
             self.query_one("#review_step2", Button).disabled = (
                 self.busy or self._diagnosing or self._accounts_loading
@@ -1671,7 +1729,7 @@ class GoogleAITUI(App[None]):
         self._started_at = time.monotonic()
         self._last_activity_at = None
         controls = [self.query_one(selector) for selector in (
-            "#stack_pro_step", "#stack_pro_label", "#settings_environment", "#ultra_checkout", "#ultra_product", "#advanced_toggle",
+            "#stack_pro_step", "#stack_pro_label", "#settings_environment", "#ultra_checkout", "#ultra_product", "#advanced_toggle", "#upgrade_existing",
             "#review_step2", "#quickstart", "#choose_account", "#diagnose",
             "#run", "#refresh_offers", "#step", "#next",
         )]
