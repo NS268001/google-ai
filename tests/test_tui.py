@@ -1844,9 +1844,28 @@ class TextualSmokeTests(unittest.IsolatedAsyncioTestCase):
                     self.assertTrue(app._cancel_requested)
                     stop.assert_called_once()
 
-    async def _click_ultra_run(self, pilot, *, open_tab=True):
+    async def _click_visible_button(self, pilot, selector):
         from textual.widgets import Button
 
+        app = pilot.app
+        button = app.screen.query_one(selector, Button)
+        # Pilot computes coordinates before dispatching mouse events. On a
+        # busy runner, a mounted widget may still have stale layout geometry.
+        # Wait for a real hit-test at the center; then click exactly once.
+        for _ in range(50):
+            await pilot.pause(0.1)
+            self.assertIs(app.screen.query_one(selector, Button), button)
+            region = button.region
+            if not region.area or not app.screen.region.contains_region(region):
+                continue
+            offset = (region.width // 2, region.height // 2)
+            target, _ = app.get_widget_at(region.x + offset[0], region.y + offset[1])
+            if target is button and not button.disabled:
+                self.assertTrue(await pilot.click(button, offset=offset))
+                return button
+        self.fail(f"{selector} is not clickable after layout refresh")
+
+    async def _click_ultra_run(self, pilot, *, open_tab=True):
         app = pilot.app
         if open_tab:
             self.assertTrue(await pilot.click("#tab_ultra"))
@@ -1854,19 +1873,7 @@ class TextualSmokeTests(unittest.IsolatedAsyncioTestCase):
             if not app.advanced_visible:
                 app.advanced_pressed()
             await pilot.pause()
-        run = app.query_one("#run", Button)
-        # Wait for the layout refresh before clicking the button once.
-        for _ in range(50):
-            await pilot.pause(0.1)
-            region = run.region
-            if not region.area or not app.screen.region.contains_region(region):
-                continue
-            offset = (region.width // 2, region.height // 2)
-            target, _ = app.get_widget_at(region.x + offset[0], region.y + offset[1])
-            if target is run and not run.disabled:
-                self.assertTrue(await pilot.click(run, offset=offset))
-                return run
-        self.fail("Run this step is not clickable after opening the Ultra tab")
+        return await self._click_visible_button(pilot, "#run")
 
     async def test_windows_home_opens_step_two_review_without_offer_browsing(self):
         from textual.widgets import Button, Static
@@ -2203,7 +2210,8 @@ class TextualSmokeTests(unittest.IsolatedAsyncioTestCase):
                         self.assertIsInstance(app.screen, ProToUltraReview)
                         child.assert_called_once()
                         self.assertIn("--scan", child.call_args.args[0])
-                        self.assertTrue(await pilot.click("#pro_ultra_cancel"))
+                        self.assertNotIn("--approve", child.call_args.args[0])
+                        await self._click_visible_button(pilot, "#pro_ultra_cancel")
                         await pilot.pause()
                         self.assertNotIsInstance(app.screen, ProToUltraReview)
                         self.assertTrue(app.query_one("#ultra_direct_row").display)
