@@ -92,6 +92,20 @@ CASES = [
     ("36-ultra-upgrade-review", "ultra_upgrade_review", 120, 42,
      ("Review Pro", "Active Pro subscription to replace", "Target Ultra plan", "Upgrade method",
       "Pay full price today (Default)", "Google AI Pro", "Cancel", "Continue")),
+    ("37-ultra-upgrade-ready", "ultra_upgrade_ready", 110, 35,
+     ("Upgrade existing Pro", "Google AI Ultra · 30 TB", "Ultra · Ready", "Live Status")),
+    ("38-ultra-upgrade-scanning", "ultra_upgrade_scanning", 120, 42,
+     ("Scan Pro -> Ultra upgrade", "Ultra · Scanning", "Stop scan", "No checkout opened.")),
+    ("39-ultra-upgrade-legacy-scanning", "ultra_upgrade_legacy_scanning", 120, 42,
+     ("Scan Pro -> Ultra upgrade", "Hide legacy steps", "Stop scan", "Live Status")),
+    ("40-ultra-upgrade-review-compact", "ultra_upgrade_review", 90, 20,
+     ("Review Pro", "Upgrade method", "Pay full price today (Default)", "Cancel", "Continue")),
+    ("41-ultra-upgrade-opening", "ultra_upgrade_opening", 120, 42,
+     ("Open Ultra upgrade", "Opening...", "cannot stop mid-launch", "Live Status")),
+    ("42-ultra-upgrade-opened", "ultra_upgrade_opened", 120, 42,
+     ("Ultra · Completed", "Ultra · Upgrade checkout opened", "nothing is confirmed yet", "Live Status")),
+    ("43-ultra-upgrade-blocked", "ultra_upgrade_blocked", 120, 42,
+     ("No active Pro subscription found", "Got it")),
 ]
 
 
@@ -178,8 +192,10 @@ def main():
                             matches = matches and not _has_offer_row(visible, "18 months", "Google AI Pro")
                         if name == "31-pro-review-compact":
                             matches = matches and _has_offer_row(visible, "12 months", "Google AI Pro")
-                        if scenario.startswith("pro_review_") or scenario == "ultra_upgrade_review":
+                        if scenario.startswith("pro_review_") or scenario.startswith("ultra_upgrade_"):
                             matches = matches and "g1." not in visible
+                        if scenario == "ultra_upgrade_opening":
+                            matches = matches and "Stop scan" not in visible
                         if not matches:
                             found_at = None
                         elif found_at is None:
