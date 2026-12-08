@@ -1,6 +1,6 @@
 # ePlus AI Toolkit — Español
 
-<!-- Source README.md git-blob: cb16c14d77e838c5e51795dde76e00beca202acf -->
+<!-- Source README.md git-blob: 09e1cc848cd1a0aa76bb781123d05bd22d4d0948 -->
 
 [English](README.md) · [Tiếng Việt](README.vi.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · **Español** · [Français](README.fr.md) · [Bahasa Indonesia](README.id.md) · [Filipino](README.fil.md) · [Русский](README.ru.md)
 
@@ -13,6 +13,8 @@
 
 > [!CAUTION]
 > Google Play puede cobrar hoy la mensualidad completa. Antes de confirmar en Android, comprueba la cuenta, el importe y la fecha de renovación. Abrir la pantalla de pago no confirma la activación ni garantiza un reembolso.
+
+**¿Ya tienes Pro?** Usa **Ultra → Upgrade existing Pro** para consultar la [lista de comprobación de la actualización oficial](docs/ultra-upgrade-research.md). No escanea ni inicia compras; verifica el precio real, la elegibilidad y la fecha de renovación en Google One.
 
 ![Interfaz de ePlus AI Toolkit](images/terminal-ui-overview.png)
 
