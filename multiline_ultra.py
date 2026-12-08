@@ -386,12 +386,15 @@ function queryPurchases() {
             for (var j = 0; j < source.size(); j++) products.push(String(source.get(j)));
             var orderId = "";
             try { orderId = String(purchase.getOrderId() || ""); } catch (_) {}
+            var autoRenewing = null;
+            try { autoRenewing = Boolean(purchase.isAutoRenewing()); } catch (_) {}
             rows.push({
               products: products,
               purchaseToken: String(purchase.getPurchaseToken()),
               purchaseTime: Number(String(purchase.getPurchaseTime())),
               purchaseState: purchase.getPurchaseState(),
               acknowledged: purchase.isAcknowledged(),
+              autoRenewing: autoRenewing,
               orderId: orderId
             });
           }
@@ -718,7 +721,7 @@ class FridaBridge:
     def _open_verified_device(self):
         import ultra0
         from device_diagnostics import locate_adb
-        from device_selector import online_serials
+        from device_selector import online_serials, reconnect_loopback_serial
 
         if not PLAY_ACCOUNT.fullmatch(self.expected_account) or not ADB_SERIAL.fullmatch(self.expected_device):
             raise StateError("A selected Google Play account and Android device are required.")
@@ -726,9 +729,15 @@ class FridaBridge:
         if not adb:
             print("EPLUS_ISSUE:adb_missing", flush=True)
             raise StateError("ADB is unavailable.")
-        if self.expected_device not in online_serials(adb):
-            print("EPLUS_ISSUE:checkout_device_mismatch", flush=True)
-            raise StateError("The selected Android device is no longer connected.")
+        online = online_serials(adb, distinguish_failure=True)
+        if online is None or self.expected_device not in online:
+            if not reconnect_loopback_serial(adb, self.expected_device):
+                if online is None:
+                    time.sleep(0.5)
+                    online = online_serials(adb)
+                if self.expected_device not in (online or ()):
+                    print("EPLUS_ISSUE:checkout_device_mismatch", flush=True)
+                    raise StateError("The selected Android device is no longer connected.")
         ultra0.ADB = self.device.ADB = adb
         ultra0.SERIAL = self.device.SERIAL = self.expected_device
         ultra0.ensure_root()
@@ -865,6 +874,21 @@ class FridaBridge:
         if not self.device:
             raise StateError("The Android device is not connected.")
         return query_library_purchases(self.device, self.expected_account)
+
+    def query_purchases(self):
+        """Read active subscriptions directly from Google Play Billing."""
+        self.events.setdefault("purchases", threading.Event()).clear()
+        self.payloads.pop("purchases", None)
+        self.payloads.pop("error", None)
+        self.script.post({"type": "command", "action": "verify"})
+        response = self._wait("purchases")
+        code = response.get("code")
+        if code != 0:
+            raise StateError("Google Play could not read active subscriptions (code=%s)." % code)
+        rows = response.get("rows")
+        if not isinstance(rows, list):
+            raise StateError("Invalid subscription response from the billing service.")
+        return rows
 
 def print_offers(rows):
     for row in rows:

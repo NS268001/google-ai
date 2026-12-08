@@ -9,6 +9,7 @@ import subprocess
 
 GOOGLE_ONE = "com.google.android.apps.subscriptions.red"
 BOOT_UUID = re.compile(r"^[a-fA-F0-9]{8}-(?:[a-fA-F0-9]{4}-){3}[a-fA-F0-9]{12}$")
+_LOOPBACK_SERIAL = re.compile(r"^127\.0\.0\.1:([1-9]\d{0,4})$")
 
 
 def adb_command(adb, *args, timeout=8):
@@ -30,6 +31,17 @@ def online_serials(adb, *, distinguish_failure=False):
         if len(fields) >= 2 and fields[1] == "device":
             online.append(fields[0])
     return online
+
+
+def reconnect_loopback_serial(adb, serial):
+    """Re-attach an already-selected 127.0.0.1:PORT transport if ADB dropped it."""
+    match = _LOOPBACK_SERIAL.fullmatch(serial or "")
+    if not match or not adb or int(match.group(1)) > 65535:
+        return False
+    if serial in online_serials(adb):
+        return True
+    adb_command(adb, "connect", serial, timeout=10)
+    return serial in online_serials(adb)
 
 
 def boot_uuid(adb, serial):

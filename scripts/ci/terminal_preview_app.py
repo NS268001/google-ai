@@ -77,6 +77,9 @@ class PreviewApp(GoogleAITUI):
     def run_ultra_checkout(self, *args, **kwargs):
         raise RuntimeError("Real Ultra checkout is disabled in terminal previews")
 
+    def run_ultra_upgrade(self, *args, **kwargs):
+        raise RuntimeError("Real Ultra upgrade is disabled in terminal previews")
+
     def _legacy_ultra(self):
         self._show_group("ultra")
         if not self.advanced_visible:

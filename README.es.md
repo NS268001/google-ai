@@ -1,6 +1,6 @@
 # ePlus AI Toolkit — Español
 
-<!-- Source README.md git-blob: cb16c14d77e838c5e51795dde76e00beca202acf -->
+<!-- Source README.md git-blob: 42f6c9a1f4ca27bc30e1f98cb58dafc1e52d5eb8 -->
 
 [English](README.md) · [Tiếng Việt](README.vi.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · **Español** · [Français](README.fr.md) · [Bahasa Indonesia](README.id.md) · [Filipino](README.fil.md) · [Русский](README.ru.md)
 
@@ -13,6 +13,8 @@
 
 > [!CAUTION]
 > Google Play puede cobrar hoy la mensualidad completa. Antes de confirmar en Android, comprueba la cuenta, el importe y la fecha de renovación. Abrir la pantalla de pago no confirma la activación ni garantiza un reembolso.
+
+**¿Ya tienes Pro?** Pulsa **Ultra → Upgrade existing Pro** ([guía de actualización](docs/ultra-upgrade-research.md)) para escanear una suscripción Pro activa con renovación automática mediante Google Play Billing (`CHARGE_FULL_PRICE`) y abrir el pago revisado hacia Ultra `20 TB` o `30 TB`. No pulsa **Subscribe** automáticamente; confirma el importe real y la fecha prorrogada en **Next charge date** dentro de Google Play antes de suscribirte.
 
 ![Interfaz de ePlus AI Toolkit](images/terminal-ui-overview.png)
 
@@ -185,7 +187,7 @@ Revisa por separado **Due today**, **Upcoming charges** y la fecha de efecto. Tr
 
 El TUI exige **aprobación explícita por cada paso de pago**. Aunque aparezca un mensaje de pago enviado, comprueba el estado real, los cargos y la renovación en [Suscripciones de Google Play](https://play.google.com/store/account/subscriptions). Pulsa **Verified in Google Play → Next** solo si has confirmado personalmente el cambio. La herramienta **no puede demostrar por sí misma** la activación.
 
-**Detener/salir:** **Stop check** en los pasos 0–1 solicita cancelar el proceso local. Durante el análisis previo en Ultra y Pro, **Stop scan** detiene el proceso de lectura (en **Ultra**, **Stop scan** reemplaza a **Run this step** o aparece en **Live Status** al cambiar de pestaña; en **Pro** aparece en **Live Status**). Tras aprobar la revisión, el botón muestra **Opening...** y no es posible interrumpir la apertura del pago. En los pasos 2–4, **Stop after this step** evita los pasos siguientes, pero **no fuerza la interrupción de un pago en curso**. **Q / Exit** espera a que acabe el paso de pago actual o la apertura del pago Ultra/Pro. **D** alterna los detalles; **R** ejecuta la acción de la pestaña activa.
+**Detener/salir:** **Stop check** en los pasos 0–1 solicita cancelar el proceso local. Durante el análisis previo en Ultra y Pro, **Stop scan** detiene el proceso de lectura (en la pestaña activa, **Stop scan** reemplaza a **Run this step**, o aparece en **Live Status** al cambiar de pestaña). Tras aprobar la revisión, el botón muestra **Opening...** y no es posible interrumpir la apertura del pago. En los pasos 2–4, **Stop after this step** evita los pasos siguientes, pero **no fuerza la interrupción de un pago en curso**. **Q / Exit** espera a que acabe el paso de pago actual o la apertura del pago Ultra/Pro. **D** alterna los detalles; **R** ejecuta la acción de la pestaña activa.
 
 ### Dispositivo, cuenta e historial
 

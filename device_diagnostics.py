@@ -91,7 +91,10 @@ def locate_adb(platform_name: str | None = None) -> str | None:
             Path("C:/Program Files (x86)/Netease/MuMuPlayer-12.0/shell/adb.exe"),
             Path("D:/Program Files/Netease/MuMu/nx_main/adb.exe"),
             Path("D:/Program Files/Netease/MuMu/nx_device/12.0/shell/adb.exe"),
+            Path("C:/Program Files/Netease/MuMu/nx_device/12.0/shell/adb.exe"),
             Path("C:/Program Files/Netease/MuMu/nx_main/adb.exe"),
+            Path("C:/Program Files/LDPlayer/LDPlayer9/adb.exe"),
+            Path("D:/Program Files/LDPlayer/LDPlayer9/adb.exe"),
             Path(os.environ.get("PROGRAMFILES") or "C:/Program Files")
             / "Netease/MuMu Player 12/shell/adb.exe",
         ]
@@ -115,6 +118,19 @@ def _run(adb: str, args: list[str]):
         return None
 
 
+def play_store_major_version(adb: str, serial: str) -> tuple[int | None, str]:
+    """Read Google Play Store (major, versionName) from dumpsys without side effects."""
+    if not adb or not serial:
+        return None, ""
+    response = _run(adb, ["-s", serial, "shell", "dumpsys", "package", GOOGLE_PLAY])
+    if response is None or response.returncode != 0:
+        return None, ""
+    match = re.search(r"versionName=([0-9]+)(?:\.[0-9A-Za-z._-]+)?", response.stdout or "")
+    if not match:
+        return None, ""
+    return int(match.group(1)), match.group(0).split("=", 1)[1]
+
+
 def open_google_one_listing(expected_serial: str = "") -> str:
     """Open the official app listing on the checked device after a user click."""
     adb = locate_adb()
@@ -135,6 +151,30 @@ def open_google_one_listing(expected_serial: str = "") -> str:
     listing = _run(adb, [*target, "am", "start", "-W", "-a", "android.intent.action.VIEW",
                          "-d", GOOGLE_ONE_PLAY_URL, "-p", GOOGLE_PLAY])
     if listing is None or listing.returncode or "Status: ok" not in listing.stdout.splitlines():
+        return "launch_failed"
+    return "opened"
+
+
+def open_google_one_app(expected_serial: str = "") -> str:
+    """Open the official Google One launcher, never a billing intent."""
+    adb = locate_adb()
+    if not adb:
+        return "missing_adb"
+    online = online_serials(adb)
+    if not online or (expected_serial and expected_serial not in online):
+        return "device_offline"
+    serial = expected_serial or prefer_alias(online)
+    if not expected_serial and not same_boot_transports(adb, serial, online):
+        return "multiple_devices"
+    target = ["-s", serial, "shell"]
+    packages = _run(adb, [*target, "pm", "list", "packages", "-e", GOOGLE_ONE])
+    if packages is None or packages.returncode:
+        return "launch_failed"
+    if f"package:{GOOGLE_ONE}" not in packages.stdout.splitlines():
+        return "app_unavailable"
+    launched = _run(adb, [*target, "am", "start", "-W", "-a", "android.intent.action.MAIN",
+                          "-c", "android.intent.category.LAUNCHER", "-p", GOOGLE_ONE])
+    if launched is None or launched.returncode or "Status: ok" not in launched.stdout.splitlines():
         return "launch_failed"
     return "opened"
 

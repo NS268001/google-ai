@@ -66,6 +66,25 @@ class SelectionTests(unittest.TestCase):
         with patch.object(selector, "adb_command", return_value=Result()):
             self.assertEqual(selector.boot_uuid("adb", A), "")
 
+    def test_reconnect_loopback_serial_only_reconnects_exact_loopback_endpoint(self):
+        with patch.object(selector, "adb_command") as adb_call, \
+             patch.object(selector, "online_serials") as online:
+            self.assertFalse(selector.reconnect_loopback_serial("adb", C))
+            self.assertFalse(selector.reconnect_loopback_serial("adb", "192.168.1.2:5555"))
+            self.assertFalse(selector.reconnect_loopback_serial("adb", "127.0.0.1:70000"))
+            adb_call.assert_not_called()
+            online.assert_not_called()
+
+        with patch.object(selector, "online_serials", side_effect=[[], [A]]), \
+             patch.object(selector, "adb_command") as adb_call:
+            self.assertTrue(selector.reconnect_loopback_serial("adb", A))
+            adb_call.assert_called_once_with("adb", "connect", A, timeout=10)
+
+        with patch.object(selector, "online_serials", side_effect=[[], []]), \
+             patch.object(selector, "adb_command") as adb_call:
+            self.assertFalse(selector.reconnect_loopback_serial("adb", A))
+            adb_call.assert_called_once_with("adb", "connect", A, timeout=10)
+
 
 if __name__ == "__main__":
     unittest.main()
