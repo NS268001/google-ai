@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import base64
 import hashlib
+import io
 import json
 import os
 import signal
@@ -20,7 +21,11 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import time
+from rich import box
+from rich.console import Console
 from rich.markup import escape
+from rich.table import Table
+from rich.text import Text
 from textual import on, work
 from textual.app import App, ComposeResult
 from textual.containers import Horizontal, Vertical, VerticalScroll
@@ -181,16 +186,16 @@ class ProOfferReview(ModalScreen[list[str] | None]):
 
     CSS = """
     ProOfferReview { align: center middle; background: #070d19 75%; }
-    #pro_review_card { width: 78; max-width: 95%; height: 95%; max-height: 29;
-                       padding: 1 2; border: round #4c7da4; background: #142236; }
-    #pro_review_card .section { text-style: bold; color: #f4f9ff; margin-bottom: 1; }
-    #pro_review_scroll { height: 1fr; min-height: 2; }
-    #pro_review_bulk { height: auto; margin-bottom: 1; align-horizontal: right; }
+    #pro_review_card { width: 96; max-width: 98%; height: 100%; max-height: 31;
+                       padding: 0 1; border: round #4c7da4; background: #142236; }
+    #pro_review_card .section { text-style: bold; color: #f4f9ff; margin-bottom: 0; }
+    #pro_review_scroll { height: 1fr; min-height: 3; }
+    #pro_review_bulk { height: auto; margin-bottom: 0; align-horizontal: right; }
     #pro_review_bulk Button { width: auto; min-width: 12; height: 1; min-height: 1; margin-left: 1;
                               border: none; padding: 0 1; background: #18364e; color: #8ae9f5; }
     #pro_review_bulk Button:hover, #pro_review_bulk Button:focus { background: #234d6e; color: #ffffff; text-style: bold; }
     #pro_review_custom {
-        height: 9; min-height: 4; border: round #385873; background: #0d1b2c; margin-bottom: 1;
+        height: 8; min-height: 4; border: round #385873; background: #0d1b2c; margin-bottom: 1;
     }
     #pro_review_custom > .selection-list--button,
     #pro_review_custom > .selection-list--button-highlighted {
@@ -202,10 +207,10 @@ class ProOfferReview(ModalScreen[list[str] | None]):
     #pro_review_custom > .selection-list--button-selected-highlighted {
         color: #a6ffcf; background: #184b3b; text-style: bold;
     }
-    #pro_review_warning { color: #ffd37a; background: #2c2112; padding: 0 1; margin: 1 0; height: auto; }
+    #pro_review_warning { color: #ffd37a; background: #2c2112; padding: 0 1; margin: 0; height: auto; }
     #pro_review_rows { height: auto; color: #c8daeb; }
-    #pro_review_count { height: 1; color: #9ecce8; text-style: bold; }
-    #pro_review_footer { height: auto; color: #b9cde0; margin-top: 1; }
+    #pro_review_count { height: 1; color: #9ecce8; text-style: bold; margin-bottom: 0; }
+    #pro_review_footer { height: auto; color: #b9cde0; margin-top: 0; }
     #pro_review_actions { height: 3; }
     #pro_review_actions Button { width: 1fr; }
     """
@@ -217,8 +222,54 @@ class ProOfferReview(ModalScreen[list[str] | None]):
 
     @staticmethod
     def _choice_label(item: dict) -> str:
-        suffix = " · Active in Play (skipped)" if item.get("active") else ""
-        return f"{item['product']}  ({item['label']}){suffix}"
+        suffix = " · Active in Play" if item.get("active") else ""
+        return f"{item['product']:<26} {item['label']}{suffix}"
+
+    def _offer_table(self, rows: list[dict]) -> Text:
+        if not rows:
+            return Text("No offers selected.", style="#ffb3b3")
+        app_width = self.app.size.width if self.is_mounted and self.app.size.width else 96
+        card_width = min(96, max(54, int(app_width * 0.98)))
+        avail = max(48, card_width - 6)
+        idx_w = max(1, len(str(len(rows))))
+        period_w = max(6, max(len(str(item.get("label") or "unknown")) for item in rows))
+        sku_w = max(11, max(len(item["product"]) for item in rows))
+        offer_budget = avail - (16 + idx_w + period_w + sku_w + 8)
+        show_offer = offer_budget >= 6
+        table = Table(
+            box=box.ROUNDED, expand=True, padding=(0, 1),
+            border_style="#385873", header_style="bold #8edff1",
+        )
+        table.add_column("#", justify="right", style="#7ea4c4", no_wrap=True)
+        table.add_column("Period", style="#e6f1fa", no_wrap=True)
+        table.add_column("Product SKU", style="#ffffff", no_wrap=True)
+        if show_offer:
+            offer_max = min(16, offer_budget)
+            table.add_column("Offer", style="#9ecce8", overflow="ellipsis", max_width=offer_max, no_wrap=True)
+        table.add_column("Note", no_wrap=True)
+        for idx, item in enumerate(rows, 1):
+            if item.get("active"):
+                note = Text("Active", style="bold #ffd479")
+            elif item["product"] == PRO_15_MONTH_PRODUCT:
+                note = Text("15m warn", style="bold #ffd479")
+            else:
+                note = Text("$0 trial", style="#7ef0b8")
+            cells: list[object] = [
+                str(idx),
+                str(item.get("label") or "unknown"),
+                item["product"],
+            ]
+            if show_offer:
+                cells.append(str(item.get("offer") or "—"))
+            cells.append(note)
+            table.add_row(*cells)
+        buf = io.StringIO()
+        console = Console(
+            file=buf, width=avail, height=25, legacy_windows=False,
+            force_terminal=True, color_system="truecolor",
+        )
+        console.print(table)
+        return Text.from_ansi(buf.getvalue().rstrip("\r\n"))
 
     def compose(self) -> ComposeResult:
         with Vertical(id="pro_review_card"):
@@ -244,6 +295,10 @@ class ProOfferReview(ModalScreen[list[str] | None]):
 
     def on_mount(self) -> None:
         self._refresh_review()
+
+    def on_resize(self) -> None:
+        if self.is_mounted:
+            self._refresh_review()
 
     @on(Select.Changed, "#pro_review_mode")
     def review_mode_changed(self) -> None:
@@ -279,10 +334,7 @@ class ProOfferReview(ModalScreen[list[str] | None]):
                 count_text += f" ({active_skipped} active in Play skipped)"
         self.query_one("#pro_review_count", Static).update(count_text)
         self.query_one("#pro_review_continue", Button).disabled = not rows
-        self.query_one("#pro_review_rows", Static).update("\n".join(
-            f"{item['label']}  |  {item['product']}"
-            + ("  [Active in Play]" if item.get("active") else "")
-            for item in rows) or "No offers selected.")
+        self.query_one("#pro_review_rows", Static).update(self._offer_table(rows))
         warning = ("Community reports possible Antigravity limits for the 15-month trial; "
                    "not confirmed by Google. " if any(item["product"] == PRO_15_MONTH_PRODUCT for item in rows) else "")
         active_note = ("Active in Play offer(s) skipped by default; use Custom Selection to review. "

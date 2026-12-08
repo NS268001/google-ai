@@ -548,6 +548,9 @@ class StackDashboardTests(unittest.IsolatedAsyncioTestCase):
                     await pilot.pause()
                     self.assertIn("1 observed offer(s) shown. (1 active in Play skipped)",
                                   str(app.screen.query_one("#pro_review_count", Static).render()))
+                    table_text = str(app.screen.query_one("#pro_review_rows", Static).render())
+                    self.assertIn("Product SKU", table_text)
+                    self.assertIn("g1.2tb.ai.6months_eft", table_text)
                     self.assertFalse(app.screen.query_one("#pro_review_bulk").display)
                     mode = app.screen.query_one("#pro_review_mode", Select)
                     mode.value = "custom"
@@ -565,6 +568,33 @@ class StackDashboardTests(unittest.IsolatedAsyncioTestCase):
                     await press(app, pilot, "#pro_review_select_all")
                     self.assertEqual([0, 1], choices.selected)
                     self.assertFalse(app.screen.query_one("#pro_review_continue", Button).disabled)
+
+    async def test_offer_table_fits_compact_and_standard_widths_without_wrapping(self):
+        rows = [
+            {"product": f"g1.2tb.ai.{i}months_eft", "label": f"{i} months", "offer": f"eft-{i}months"}
+            for i in range(2, 10)
+        ] + [
+            {"product": "g1.gemini.2tb.12months_eft", "label": "12 months (1 year)", "offer": "eft-12months"},
+            {"product": "g1.2tb.ai.15months_eft", "label": "15 months", "offer": "eft-15months"},
+        ]
+        for size in ((90, 20), (110, 35)):
+            with tempfile.TemporaryDirectory() as directory:
+                app = self.make_app(directory)
+                with patch.object(app, "_poll_connection"):
+                    async with app.run_test(size=size) as pilot:
+                        app.push_screen(ProOfferReview(rows, partial=True))
+                        await pilot.pause()
+                        rows_widget = app.screen.query_one("#pro_review_rows", Static)
+                        table_text = str(rows_widget.render())
+                        lines = table_text.splitlines()
+                        self.assertGreater(len(lines), 4)
+                        self.assertLessEqual(max(len(line) for line in lines), rows_widget.region.size.width)
+                        self.assertEqual(len(lines), rows_widget.region.size.height)
+                        self.assertIn("g1.gemini.2tb.12months_eft", table_text)
+                        self.assertIn("12 months (1 year)", table_text)
+                        self.assertIn("15m warn", table_text)
+                        if size == (90, 20):
+                            self.assertGreaterEqual(app.screen.query_one("#pro_review_scroll").region.size.height, 5)
 
     async def test_profile_callback_does_not_leave_stale_scanning_state(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -59,7 +59,8 @@ def months_label(months: float) -> str:
     if abs(months - round(months)) < 0.01:
         count = int(round(months))
         if count % 12 == 0 and count >= 12:
-            return f"{count} months ({count // 12} years)"
+            years = count // 12
+            return f"{count} months ({years} year" + ("" if years == 1 else "s") + ")"
         return f"{count} month" + ("" if count == 1 else "s")
     return f"{months:.1f} months"
 
