@@ -6,7 +6,10 @@ import subprocess
 import unittest
 from unittest.mock import MagicMock, patch
 
-from device_diagnostics import GOOGLE_ONE, open_google_one_app, play_store_major_version
+from device_diagnostics import (
+    GOOGLE_ONE, billing_installer_account_mismatch, open_google_one_app,
+    parse_google_one_billing_digest, play_account_digest, play_store_major_version,
+)
 from multiline_ultra import FridaBridge, StateError
 from ultra_checkout import ULTRA, ULTRA_LABELS
 from ultra_upgrade import (
@@ -263,6 +266,90 @@ class UltraUpgradeTests(unittest.TestCase):
         bridge.script.post.side_effect = post_err
         with self.assertRaisesRegex(StateError, "code=3"):
             bridge.query_purchases()
+
+    def test_billing_installer_digest_parsing_and_mismatch_guard(self):
+        expected = play_account_digest("Selected@example.com")
+        other = play_account_digest("other@example.com")
+        self.assertEqual(len(expected), 43)
+        self.assertNotEqual(expected, other)
+
+        log_text = "\n".join([
+            f"12-08 16:00:00.000  100  100 I Finsky  : [1] Billing preferred account via installer for {GOOGLE_ONE}: [{other}]",
+            "12-08 16:10:00.000  200  200 I EPLUS_BILLING_CHECK: marker1234",
+            f"12-08 16:10:01.000  100  100 I Finsky  : [2] {GOOGLE_ONE}: Account determined from installer data - [{expected}]",
+            f"12-08 16:10:02.000  100  100 I Finsky  : [2] Billing preferred account via installer for com.other.app: [{other}]",
+        ])
+        self.assertEqual(parse_google_one_billing_digest(log_text, "marker1234"), expected)
+        self.assertEqual(parse_google_one_billing_digest(log_text, "missing-marker"), "")
+
+        with patch(
+            "device_diagnostics._run",
+            return_value=subprocess.CompletedProcess([], 0, stdout=log_text),
+        ):
+            self.assertFalse(billing_installer_account_mismatch("adb", "dev", "selected@example.com", "marker1234"))
+            self.assertTrue(billing_installer_account_mismatch("adb", "dev", "different@example.com", "marker1234"))
+            self.assertFalse(billing_installer_account_mismatch("adb", "dev", "different@example.com", "missing-marker"))
+
+    def test_frida_bridge_blocks_installer_account_mismatch_on_connect_and_query(self):
+        import ultra0
+
+        other = play_account_digest("other@example.com")
+        with (
+            patch("device_diagnostics.locate_adb", return_value="adb"),
+            patch("device_selector.online_serials", return_value=["dev-1"]),
+            patch.object(ultra0, "ADB"),
+            patch.object(ultra0, "SERIAL"),
+            patch.object(ultra0, "ensure_root"),
+            patch.object(ultra0, "current_play_account", return_value="selected@example.com"),
+            patch.object(ultra0, "ensure_frida_server"),
+            patch.object(ultra0, "ensure_module_apk"),
+            patch.object(ultra0, "launch_app", return_value=321),
+            patch.object(ultra0, "get_target_frida_device") as target,
+            patch("device_diagnostics.mark_billing_check", return_value="m1"),
+            patch("device_diagnostics.read_google_one_billing_digest", return_value=other),
+        ):
+            bridge = FridaBridge(expected_account="selected@example.com", expected_device="dev-1")
+            bridge.device = MagicMock()
+            with redirect_stdout(io.StringIO()) as out, patch.object(bridge, "_load_script"):
+                with self.assertRaisesRegex(StateError, "bound to a different Google account"):
+                    bridge._open_verified_device()
+            self.assertIn("EPLUS_ISSUE:billing_installer_mismatch", out.getvalue())
+            target.return_value.attach.return_value.detach.assert_called_once()
+
+        # Late mismatch detected right after query_purchases also fails closed before returning rows.
+        bridge = FridaBridge(timeout=1, expected_account="selected@example.com", expected_device="dev-1")
+        bridge._adb = "adb"
+        bridge._billing_marker = "m2"
+        bridge.script = MagicMock()
+
+        def post_ok(msg):
+            bridge._on_message({"type": "send", "payload": {"ev": "purchases", "code": 0, "rows": []}}, None)
+
+        bridge.script.post.side_effect = post_ok
+        with (
+            patch("device_diagnostics.read_google_one_billing_digest", return_value=other),
+            redirect_stdout(io.StringIO()) as out,
+        ):
+            with self.assertRaisesRegex(StateError, "bound to a different Google account"):
+                bridge.query_purchases()
+        self.assertIn("EPLUS_ISSUE:billing_installer_mismatch", out.getvalue())
+
+    def test_upgrade_run_preserves_installer_mismatch_message(self):
+        bridge = MagicMock()
+        bridge.__enter__.side_effect = StateError(
+            "Play Store Billing for Google One is bound to a different Google account than the one selected."
+        )
+        code, out = _invoke(bridge)
+        self.assertEqual(code, 1)
+        self.assertIn("bound to a different Google account than the one selected.", out)
+
+    def test_frida_js_isolates_billing_dex_from_app_classloader(self):
+        from multiline_ultra import FRIDA_JS
+
+        self.assertIn("baseLoader.getParent()", FRIDA_JS)
+        self.assertNotIn("null, ctxRef.getClassLoader())", FRIDA_JS)
+        body = FRIDA_JS.split("onQueryPurchasesResponse: function(result, list) {", 1)[1].split("onQueryPurchasesResponse:", 1)[0]
+        self.assertIn("L(dexLoader);", body.split("Purchase", 1)[0])
 
 
 if __name__ == "__main__":

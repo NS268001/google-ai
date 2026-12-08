@@ -378,6 +378,7 @@ function queryPurchases() {
     name: "pa.P" + Date.now(), implements: [Listener], methods: {
       onQueryPurchasesResponse: function(result, list) {
         try {
+          L(dexLoader);
           var rows = [];
           var Purchase = Java.use("com.android.billingclient.api.Purchase");
           for (var i = 0; list && i < list.size(); i++) {
@@ -427,8 +428,10 @@ function boot() {
       L(null);
       ctxRef = Java.use("android.app.ActivityThread").currentApplication().getApplicationContext();
       var Dex = Java.use("dalvik.system.DexClassLoader");
+      var baseLoader = ctxRef.getClassLoader();
+      var parentLoader = baseLoader ? baseLoader.getParent() : null;
       dexLoader = Dex.$new("/data/local/tmp/module_910.apk",
-        ctxRef.getCodeCacheDir().getAbsolutePath(), null, ctxRef.getClassLoader());
+        ctxRef.getCodeCacheDir().getAbsolutePath(), null, parentLoader);
       L(dexLoader);
       var BillingClient = Java.use("com.android.billingclient.api.BillingClient");
       var PurchaseListener = Java.use("com.android.billingclient.api.PurchasesUpdatedListener");
@@ -689,6 +692,29 @@ class FridaBridge:
         self.device = None
         self.expected_account = expected_account
         self.expected_device = expected_device
+        self._adb = None
+        self._billing_marker = ""
+        self._installer_account_verified = False
+
+    def _verify_billing_installer_account(self):
+        if self._installer_account_verified or not self.expected_account or not self.expected_device:
+            return
+        if not self._adb:
+            return
+        from device_diagnostics import play_account_digest, read_google_one_billing_digest
+
+        observed = read_google_one_billing_digest(self._adb, self.expected_device, self._billing_marker)
+        if not observed:
+            return
+        expected = play_account_digest(self.expected_account)
+        if not expected:
+            return
+        if observed != expected:
+            print("EPLUS_ISSUE:billing_installer_mismatch", flush=True)
+            raise StateError(
+                "Play Store Billing for Google One is bound to a different Google account than the one selected."
+            )
+        self._installer_account_verified = True
 
     def __enter__(self):
         import frida
@@ -720,7 +746,7 @@ class FridaBridge:
 
     def _open_verified_device(self):
         import ultra0
-        from device_diagnostics import locate_adb
+        from device_diagnostics import locate_adb, mark_billing_check
         from device_selector import online_serials, reconnect_loopback_serial
 
         if not PLAY_ACCOUNT.fullmatch(self.expected_account) or not ADB_SERIAL.fullmatch(self.expected_device):
@@ -755,6 +781,9 @@ class FridaBridge:
             raise StateError("Play Store is using a different account than the one selected.")
         ultra0.ensure_frida_server()
         ultra0.ensure_module_apk(self.billing_module_source, self.billing_module)
+        self._adb = adb
+        self._billing_marker = mark_billing_check(adb, self.expected_device)
+        self._installer_account_verified = False
         pid = ultra0.launch_app()
         if not pid:
             print("EPLUS_ISSUE:app_not_started", flush=True)
@@ -763,6 +792,7 @@ class FridaBridge:
         self.session = target.attach(pid)
         try:
             self._load_script()
+            self._verify_billing_installer_account()
         except Exception:
             self.__exit__(None, None, None)
             raise
@@ -860,6 +890,7 @@ class FridaBridge:
                 for row in rows):
             raise StateError("Invalid offer response from the billing query.")
         print("   [host] offers=%d" % len(rows), flush=True)
+        self._verify_billing_installer_account()
         return rows
 
     def launch(self, message):
@@ -888,6 +919,7 @@ class FridaBridge:
         rows = response.get("rows")
         if not isinstance(rows, list):
             raise StateError("Invalid subscription response from the billing service.")
+        self._verify_billing_installer_account()
         return rows
 
 def print_offers(rows):

@@ -376,6 +376,12 @@ CLI_ISSUES = {
     "ui_capture_failed": ("Android UI capture failed", "Android could not read its screen after a retry. Close MuMu and reopen it, or restart the selected Android device. Wait for boot, unlock the screen, open Google Play, then run Check Device & Offers again from Step 1."),
     "account_unverified": ("Google Play account was not verified", "Open the Play Store profile and confirm the intended account before continuing."),
     "wrong_account": ("Google Play is using the wrong account", "Switch to the intended Google Play account and run Step 1 again."),
+    "billing_installer_mismatch": (
+        "Google Play Billing is bound to another account",
+        "Play Store Billing for Google One is still using another Google account from app installer data. "
+        "Remove extra Google accounts on Android (keep only the intended account), clear Google Play Store data, "
+        "and reinstall Google One from Play Store under that account before retrying.",
+    ),
 }
 
 

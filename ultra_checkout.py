@@ -349,6 +349,7 @@ def run(serial, account, *, product=ULTRA, approved=None, bridge_factory=_open_b
                 "Could not read the active Google Play account.",
                 "Could not verify the active Google Play account.",
                 "Play Store is using a different account than the one selected.",
+                "Play Store Billing for Google One is bound to a different Google account than the one selected.",
             }
             message = str(exc)
             if message not in safe_messages:

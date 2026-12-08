@@ -673,6 +673,49 @@ class StackDashboardTests(unittest.IsolatedAsyncioTestCase):
                     self.assertIn("Selected Android device is unavailable", str(app.query_one("#message", Static).render()))
                     self.assertFalse(app.busy)
 
+    async def test_billing_installer_mismatch_surfaces_guidance_on_pro_scan_and_launch(self):
+        from tui import SetupNotice
+
+        scan_mismatch = SimpleNamespace(
+            returncode=1,
+            stdout="EPLUS_ISSUE:billing_installer_mismatch\n[X] Pro trial stacking stopped: Play Store Billing for Google One is bound to a different Google account than the one selected.\n",
+            stderr="",
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            app = self.make_app(directory)
+            with (
+                patch.object(app, "_checkout_device", return_value=SERIAL),
+                patch.object(app, "_poll_connection"),
+                patch("tui.run_child", return_value=scan_mismatch),
+            ):
+                async with app.run_test(size=(110, 35)) as pilot:
+                    await pilot.click("#tab_pro")
+                    await press(app, pilot, "#stack_pro_step")
+                    await settle(app, pilot, lambda: isinstance(app.screen, SetupNotice))
+                    self.assertIn("Failed", str(app.query_one("#stage_pro", Static).render()))
+                    self.assertIn("bound to another account", str(app.query_one("#message", Static).render()))
+
+        launch_mismatch = SimpleNamespace(
+            returncode=1,
+            stdout=f"EPLUS_ISSUE:billing_installer_mismatch\n{stack.NOT_OPENED_MARKER}\n",
+            stderr="",
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            app = self.make_app(directory)
+            with (
+                patch.object(app, "_checkout_device", return_value=SERIAL),
+                patch.object(app, "_poll_connection"),
+                patch("tui.run_child", side_effect=[SCAN_OK, launch_mismatch]) as run,
+            ):
+                async with app.run_test(size=(110, 35)) as pilot:
+                    await pilot.click("#tab_pro")
+                    await press(app, pilot, "#stack_pro_step")
+                    await settle(app, pilot, lambda: approval_open(app))
+                    await press(app, pilot, "#pro_review_continue")
+                    await settle(app, pilot, lambda: run.call_count == 2 and not approval_open(app))
+                    self.assertIn("Pro · Checkout was not opened", str(app.query_one("#state", Static).render()))
+                    self.assertIn("bound to another account", str(app.query_one("#message", Static).render()))
+
     async def test_reads_active_play_account_without_prior_offer_check(self):
         with tempfile.TemporaryDirectory() as directory:
             app = self.make_app(directory, None)

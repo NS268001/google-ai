@@ -986,6 +986,9 @@ def process(email, password="", totp_secret="", add=False, card=None,
     if email.lower() != "current@device" and (not cur or cur.lower() != email.lower()):
         rec["status"] = "wrong_account" if cur else "account_unverified"
         return rec
+    from device_diagnostics import billing_installer_account_mismatch, mark_billing_check
+
+    billing_marker = mark_billing_check(ADB, SERIAL) if (cur and ADB and SERIAL) else ""
     pid = launch_app()
     if not pid:
         warn("Google One did not start during the offer check; restarting it once.")
@@ -994,6 +997,13 @@ def process(email, password="", totp_secret="", add=False, card=None,
         rec["status"] = "app_not_started"
         return rec
     fr = query_offers_with_recovery(pid, plan=plan, activity_method=activity_method)
+    if cur and billing_installer_account_mismatch(ADB, SERIAL, cur, billing_marker):
+        rec["status"] = "billing_installer_mismatch"
+        rec["offers"] = []
+        rec["query_complete"] = False
+        rec["error"] = "Play Store Billing for Google One is bound to another Google account from app installer data."
+        warn(rec["error"])
+        return rec
     rec.update(fr)
     rec["status"] = "listed" if fr["query_complete"] else "offer_query_failed"
     if not fr["query_complete"]:

@@ -455,6 +455,7 @@ def run(serial: str, account: str, *, product: str | None = None,
                 "Could not read the active Google Play account.",
                 "Could not verify the active Google Play account.",
                 "Play Store is using a different account than the one selected.",
+                "Play Store Billing for Google One is bound to a different Google account than the one selected.",
                 "Invalid subscription response from the billing service.",
             }
             message = str(exc)

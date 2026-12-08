@@ -2065,8 +2065,8 @@ class GoogleAITUI(App[None]):
         "adb_missing", "checkout_device_mismatch", "device_missing",
         "device_mismatch", "device_ambiguous", "app_missing",
         "account_unavailable", "account_mismatch", "account_unverified",
-        "wrong_account", "ui_capture_failed", "app_not_started",
-        "play_store_not_started",
+        "billing_installer_mismatch", "wrong_account", "ui_capture_failed",
+        "app_not_started", "play_store_not_started",
     })
 
     @classmethod
@@ -2169,6 +2169,9 @@ class GoogleAITUI(App[None]):
             self._set_pro_state("Failed")
             self._set_status("Pro · Scan failed")
             self._set_message(escape(self._pro_stack_failure(output)))
+            issue = cli_issue_outcome(output.splitlines(), 1)
+            if issue and issue.code == "billing_installer_mismatch":
+                self.push_screen(SetupNotice(issue.title, issue.instruction))
             return
         if not trials:
             self._set_pro_state("Completed")
