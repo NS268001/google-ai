@@ -1,6 +1,6 @@
 # ePlus AI Toolkit — 简体中文
 
-<!-- Source README.md git-blob: 42f6c9a1f4ca27bc30e1f98cb58dafc1e52d5eb8 -->
+<!-- Source README.md git-blob: 14685113e2668c27a1520bd21a35a04743c62b6d -->
 
 [English](README.md) · [Tiếng Việt](README.vi.md) · **简体中文** · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md) · [Bahasa Indonesia](README.id.md) · [Filipino](README.fil.md) · [Русский](README.ru.md)
 
@@ -14,7 +14,7 @@
 > [!CAUTION]
 > Google Play 可能会在当天收取整月费用。在 Android 上确认前，请核对账号、应付金额和续订日期。打开付款页面并不代表订阅已生效，也不保证退款。
 
-**已订阅 Pro？** 点击 **Ultra → Upgrade existing Pro**（[升级说明](docs/ultra-upgrade-research.md)）即可通过 Google Play Billing（`CHARGE_FULL_PRICE`）扫描仍开启自动续订的 Pro 订阅，并在确认后拉起升级至 Ultra `20 TB` 或 `30 TB` 的收银台。工具不会自动点击 **Subscribe**；请在订阅前务必在 Google Play 中核对实际扣款金额及顺延后的 **Next charge date**。
+**已订阅 Pro？** 开发分支上的实验功能 **Ultra → Upgrade existing Pro** 面向仍有效且开启自动续订的 Pro 订阅。审核界面显示 Google Play 返回的 Ultra `20 TB` 或 `30 TB` 及 Replacement mode 选项。是否可用由 Google 决定，不保证升级成功、免费或退款。手动确认 **Subscribe** 前，请在 Google Play 核对账号、**Due today**、Ultra 生效日期、**Next charge date** 及续订价格。今天应付 $0 并不代表 Ultra 免费或立即生效。尚未经真实设备验证；无法确认账号或资格时，请勿继续，并直接在 Google One 中核实。
 
 ![ePlus AI Toolkit 界面](images/terminal-ui-overview.png)
 
@@ -187,7 +187,7 @@ Step 2、3、4 可以分别运行。Step 3 需要在所选 Play 账号下找到 
 
 TUI 中**每个结账步骤均需单独批准**。当工具提示已尝试提交结账时，请到 [Google Play Subscriptions](https://play.google.com/store/account/subscriptions) 亲自确认实际套餐、收费与续订日期。只有确认订阅确实改变后才能选择 **Verified in Google Play → Next**；工具本身**无法独立证明激活成功**。
 
-**停止与退出：**Step 0–1 的 **Stop check** 会请求终止本地检查。Ultra/Pro 扫描期间的 **Stop scan** 会立即结束只读扫描进程（**Stop scan** 会替换当前标签页上的 **Run this step**，切换标签页时显示在 **Live Status**）；确认审查后按钮会显示 **Opening...**，此阶段无法强制中止打开结账。Step 2–4 的 **Stop after this step** 只阻止后续步骤，**不会强制中断正在进行的支付**。**Q / Exit** 在打开 Ultra/Pro 结账或 Step 2–4 支付期间会等当前步骤结束；**D** 切换技术日志，**R** 执行当前标签页的操作。
+**停止与退出：**Step 0–1 的 **Stop check** 会请求终止本地检查。Ultra/Pro 扫描期间的 **Stop scan** 会立即结束只读扫描进程（**Stop scan** 会替换当前标签页上的 **Run this step**，切换标签页时显示在 **Live Status**）；确认审查后按钮会显示 **Opening...**，此阶段无法强制中止打开结账。Step 2–4 的 **Stop after this step** 只阻止后续步骤，**不会强制中断正在进行的支付**。**Q / Exit** 在打开 Ultra/Pro 结账或 Step 2–4 支付期间会等当前步骤结束；**D** 切换技术日志，**R** 执行当前标签页的操作。 如果展开 **Legacy steps  +** 后进行升级扫描，即使仍在 Ultra 标签页，**Stop scan** 也位于 **Live Status**。
 
 ### 设备、账号与历史记录
 
