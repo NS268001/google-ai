@@ -12,8 +12,6 @@ on:
       - 'offer_discovery.py'
       - 'pro_trial_stack.py'
       - 'ultra_checkout.py'
-      - 'ultra_upgrade.py'
-      - 'tests/test_ultra_upgrade.py'
       - 'tests/test_ultra_checkout.py'
       - 'pro_trials.py'
       - 'sku_check_core.py'
@@ -82,7 +80,6 @@ jobs:
             "test_runtime_lookup.py",
             "test_tui.py",
             "test_ultra_checkout.py",
-            "test_ultra_upgrade.py",
             "test_repository_layout.py",
             "test_report_identity.py",
             "test_manual_verification.py",
@@ -113,7 +110,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Source archive creation failed" }
           Expand-Archive -LiteralPath $archive -DestinationPath $extract -Force
           foreach ($path in @(
-            "run-all.ps1", "tui.py", "tui_core.py", "ultra0.py", "ultra_upgrade.py",
+            "run-all.ps1", "tui.py", "tui_core.py", "ultra0.py",
             "requirements-tui.txt", "assets/frida/billing.js",
             "assets/modules/module_521.b64", "README.md"
           )) {

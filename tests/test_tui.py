@@ -2126,45 +2126,6 @@ class TextualSmokeTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(runner.call_args.args[5], products["20 TB"])
                     self.assertTrue(picker.disabled)
 
-    async def test_existing_pro_upgrade_guide_is_read_only(self):
-        from textual.widgets import Link
-        from tui import GoogleAITUI, UltraUpgradeGuide
-
-        for size in ((110, 35), (90, 20)):
-            with self.subTest(size=size), tempfile.TemporaryDirectory() as directory:
-                app = GoogleAITUI(repo=Path(directory))
-                with patch.object(app, "run_ultra_checkout") as checkout:
-                    async with app.run_test(size=size) as pilot:
-                        await pilot.click("#tab_ultra")
-                        await pilot.pause()
-                        self.assertTrue(await pilot.click("#upgrade_existing"))
-                        await pilot.pause()
-                        self.assertIsInstance(app.screen, UltraUpgradeGuide)
-                        self.assertIsInstance(app.screen.query_one("#upgrade_inspect_link"), Link)
-                        self.assertIsInstance(app.screen.query_one("#upgrade_plans_link"), Link)
-                        from datetime import date, timedelta
-                        from textual.widgets import Input, Select
-                        screen = app.screen
-                        screen.query_one("#upgrade_pro_end", Input).value = (
-                            date.today() + timedelta(days=365)
-                        ).isoformat()
-                        screen.query_one("#upgrade_target", Select).value = "20"
-                        screen.query_one("#upgrade_due", Input).value = "USD 99.99"
-                        await pilot.pause()
-                        screen.review()
-                        review = str(screen.query_one("#upgrade_review_result").render())
-                        self.assertIn("365 days", review)
-                        self.assertIn("Ultra 20 TB", review)
-                        self.assertIn("USD 99.99", review)
-                        close = screen.query_one("#upgrade_guide_close")
-                        self.assertGreaterEqual(close.region.y, 0)
-                        self.assertLessEqual(close.region.bottom, size[1])
-                        self.assertTrue(await pilot.click("#upgrade_guide_close"))
-                        await pilot.pause()
-                        self.assertNotIsInstance(app.screen, UltraUpgradeGuide)
-                        self.assertTrue(app.query_one("#ultra_direct_row").display)
-                        checkout.assert_not_called()
-
     async def test_advanced_controls_are_explicitly_opt_in(self):
         from textual.widgets import Button
         from tui import GoogleAITUI

@@ -1,6 +1,6 @@
 # ePlus AI Toolkit — Bahasa Indonesia
 
-<!-- Source README.md git-blob: 09e1cc848cd1a0aa76bb781123d05bd22d4d0948 -->
+<!-- Source README.md git-blob: cb16c14d77e838c5e51795dde76e00beca202acf -->
 
 [English](README.md) · [Tiếng Việt](README.vi.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md) · **Bahasa Indonesia** · [Filipino](README.fil.md) · [Русский](README.ru.md)
 
@@ -11,8 +11,6 @@ Toolkit terminal untuk **Windows, macOS dan Linux** guna memeriksa penawaran Goo
 
 > [!CAUTION]
 > Google Play dapat menagih biaya bulanan penuh hari ini. Sebelum mengonfirmasi di Android, periksa akun, jumlah tagihan, dan tanggal perpanjangan. Munculnya layar pembayaran belum memastikan aktivasi atau pengembalian dana.
-
-**Sudah berlangganan Pro?** Gunakan **Ultra → Upgrade existing Pro** untuk melihat [daftar pemeriksaan upgrade resmi](docs/ultra-upgrade-research.md). Fitur ini tidak memindai atau memulai pembelian; periksa harga aktual, kelayakan, dan tanggal perpanjangan di Google One.
 
 ![Dasbor awal ePlus AI Toolkit](images/terminal-ui-overview.png)
 

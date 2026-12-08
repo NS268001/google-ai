@@ -1,6 +1,6 @@
 # ePlus AI Toolkit — 日本語
 
-<!-- Source README.md git-blob: 09e1cc848cd1a0aa76bb781123d05bd22d4d0948 -->
+<!-- Source README.md git-blob: cb16c14d77e838c5e51795dde76e00beca202acf -->
 
 [English](README.md) · [Tiếng Việt](README.vi.md) · [简体中文](README.zh-CN.md) · **日本語** · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md) · [Bahasa Indonesia](README.id.md) · [Filipino](README.fil.md) · [Русский](README.ru.md)
 
@@ -13,8 +13,6 @@
 
 > [!CAUTION]
 > Google Play で月額料金の全額が当日請求される場合があります。Android で確定する前に、アカウント、請求額、次回更新日を確認してください。決済画面が開いただけでは、契約の成立や返金は確認できません。
-
-**すでに Pro を契約していますか？** **Ultra → Upgrade existing Pro** から[公式アップグレードの確認手順](docs/ultra-upgrade-research.md)を参照してください。スキャンや購入の開始は行いません。実際の料金、利用資格、更新日は Google One で確認してください。
 
 ![ePlus AI Toolkit の画面](images/terminal-ui-overview.png)
 

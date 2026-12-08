@@ -1,6 +1,6 @@
 # ePlus AI Toolkit — Русский
 
-<!-- Source README.md git-blob: 09e1cc848cd1a0aa76bb781123d05bd22d4d0948 -->
+<!-- Source README.md git-blob: cb16c14d77e838c5e51795dde76e00beca202acf -->
 
 [English](README.md) · [Tiếng Việt](README.vi.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md) · [Bahasa Indonesia](README.id.md) · [Filipino](README.fil.md) · **Русский**
 
@@ -11,8 +11,6 @@
 
 > [!CAUTION]
 > Google Play может сразу списать полную стоимость месяца. Перед подтверждением на Android проверьте аккаунт, сумму к оплате и дату продления. Открытие экрана оплаты не подтверждает активацию или возврат средств.
-
-**Уже подписаны на Pro?** Откройте **Ultra → Upgrade existing Pro**, чтобы посмотреть [официальный список проверок для перехода](docs/ultra-upgrade-research.md). Эта функция не выполняет сканирование и не запускает покупку; проверьте актуальную цену, доступность и дату продления в Google One.
 
 ![Главный экран ePlus AI Toolkit](images/terminal-ui-overview.png)
 

@@ -1,6 +1,6 @@
 # ePlus AI Toolkit — 简体中文
 
-<!-- Source README.md git-blob: 09e1cc848cd1a0aa76bb781123d05bd22d4d0948 -->
+<!-- Source README.md git-blob: cb16c14d77e838c5e51795dde76e00beca202acf -->
 
 [English](README.md) · [Tiếng Việt](README.vi.md) · **简体中文** · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md) · [Bahasa Indonesia](README.id.md) · [Filipino](README.fil.md) · [Русский](README.ru.md)
 
@@ -13,8 +13,6 @@
 
 > [!CAUTION]
 > Google Play 可能会在当天收取整月费用。在 Android 上确认前，请核对账号、应付金额和续订日期。打开付款页面并不代表订阅已生效，也不保证退款。
-
-**已订阅 Pro？** 使用 **Ultra → Upgrade existing Pro** 查看[官方升级核对清单](docs/ultra-upgrade-research.md)。此功能不会扫描或发起购买；请在 Google One 中核实实际价格、资格和续订日期。
 
 ![ePlus AI Toolkit 界面](images/terminal-ui-overview.png)
 
