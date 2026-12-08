@@ -28,7 +28,11 @@ from sku_catalog import CATALOG
 from sku_check_core import SKU_RE
 from ultra_checkout import ULTRA_LABELS, _ensure_pinned_frida, _safe_offer, phases
 
+WITH_TIME_PRORATION = 1
+CHARGE_PRORATED_PRICE = 2
+WITHOUT_PRORATION = 3
 CHARGE_FULL_PRICE = 5
+DEFERRED = 6
 MIN_PLAY_STORE_MAJOR = 45
 
 UPGRADE_SCAN = "EPLUS_UPGRADE_SCAN:"
@@ -70,6 +74,60 @@ UPGRADE_AFTER_LAUNCH = (
     "1 month or shows an error, press Back without subscribing. Tap Subscribe "
     "yourself only if the terms match, then verify in Google One."
 )
+
+REPLACEMENT_MODES: dict[int, tuple[str, str, str]] = {
+    CHARGE_FULL_PRICE: (
+        "CHARGE_FULL_PRICE",
+        "Full Ultra price today; Play determines converted days",
+        UPGRADE_WARNING,
+    ),
+    WITH_TIME_PRORATION: (
+        "WITH_TIME_PRORATION",
+        "Convert remaining value into Ultra time (experimental)",
+        "Refunds are not guaranteed. EXPERIMENTAL mode WITH_TIME_PRORATION (1). "
+        "Google Play converts remaining subscription value into time when supported, "
+        "may reject trial or mismatched switches (code=5), and determines today's "
+        "charge and renewal date. Confirm all terms in Google Play before tapping Subscribe.",
+    ),
+    CHARGE_PRORATED_PRICE: (
+        "CHARGE_PRORATED_PRICE",
+        "Pay upgrade price difference; same billing cycle (experimental)",
+        "Refunds are not guaranteed. EXPERIMENTAL mode CHARGE_PRORATED_PRICE (2). "
+        "Google Play supports this mode only for same-cycle upgrades and may charge near "
+        "full price or reject mismatched cycles or trials (code=5). Confirm today's charge "
+        "and renewal date in Google Play before tapping Subscribe.",
+    ),
+    WITHOUT_PRORATION: (
+        "WITHOUT_PRORATION",
+        "Immediate switch; keep next renewal date (experimental)",
+        "Refunds are not guaranteed. EXPERIMENTAL mode WITHOUT_PRORATION (3). "
+        "Google Play often restricts this mode on large price upgrades or active trials "
+        "(code=5) and decides whether any charge applies today. Confirm today's charge and "
+        "Next charge date in Google Play before tapping Subscribe.",
+    ),
+    DEFERRED: (
+        "DEFERRED",
+        "Switch only when current Pro period ends (experimental)",
+        "Refunds are not guaranteed. EXPERIMENTAL mode DEFERRED (6). "
+        "Even if accepted, Ultra does not activate until your current Pro period ends and "
+        "Play may reject cross-period deferred switches (code=5). Confirm effective date "
+        "and price in Google Play before tapping Subscribe.",
+    ),
+}
+
+
+def validate_replacement_mode(mode: object) -> int:
+    """Validate an explicit Play Billing SubscriptionUpdateParams replacement mode."""
+    if type(mode) is not int or mode not in REPLACEMENT_MODES:
+        raise ValueError(f"Unsupported replacement mode: {mode!r}")
+    return mode
+
+
+def replacement_mode_label(mode: int) -> str:
+    """Format one replacement mode choice for CLI/TUI selection."""
+    validated = validate_replacement_mode(mode)
+    name, summary, _ = REPLACEMENT_MODES[validated]
+    return f"{name} ({validated}) · {summary}"
 
 
 def days_until(value: str, today: date | None = None) -> int:
@@ -214,9 +272,11 @@ def public_scan_payload(sources: list[dict], ultra_offers: list[dict], *,
     }
 
 
-def upgrade_approval_digest(source_products: list[str], ultra_offer: dict) -> str:
-    """Bind user review to the exact source Pro products and Ultra monthly offer."""
-    canonical = {
+def upgrade_approval_digest(source_products: list[str], ultra_offer: dict,
+                            replacement_mode: int = CHARGE_FULL_PRICE) -> str:
+    """Bind user review to the exact source Pro products, Ultra offer, and replacement mode."""
+    mode = validate_replacement_mode(replacement_mode)
+    canonical: dict[str, object] = {
         "source_products": list(source_products),
         "ultra_offer": {
             "product": ultra_offer["product"],
@@ -224,6 +284,8 @@ def upgrade_approval_digest(source_products: list[str], ultra_offer: dict) -> st
             "phases": ultra_offer["phases"],
         },
     }
+    if mode != CHARGE_FULL_PRICE:
+        canonical["replacement_mode"] = mode
     encoded = json.dumps(canonical, sort_keys=True, ensure_ascii=True, separators=(",", ":")).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
 
@@ -322,13 +384,15 @@ def parse_upgrade_scan(output: str) -> dict | None:
     return None
 
 
-def build_upgrade_launch_message(source_purchase: dict, ultra_offer: dict) -> dict:
-    """Build a SubscriptionUpdateParams launch message (CHARGE_FULL_PRICE = 5)."""
+def build_upgrade_launch_message(source_purchase: dict, ultra_offer: dict,
+                                 replacement_mode: int = CHARGE_FULL_PRICE) -> dict:
+    """Build a SubscriptionUpdateParams launch message for the selected replacement mode."""
+    mode = validate_replacement_mode(replacement_mode)
     return {
         "action": "launch",
         "stage": "pro-to-ultra-upgrade",
         "oldToken": source_purchase["purchaseToken"],
-        "replacementMode": CHARGE_FULL_PRICE,
+        "replacementMode": mode,
         "items": [{
             "product": ultra_offer["product"],
             "offerToken": ultra_offer["token"],
@@ -339,17 +403,26 @@ def build_upgrade_launch_message(source_purchase: dict, ultra_offer: dict) -> di
 
 
 def upgrade_review_text(source: dict, ultra_offer: dict, account: str, *,
-                        play_store_warning: str = "") -> str:
+                        play_store_warning: str = "",
+                        replacement_mode: int = CHARGE_FULL_PRICE) -> str:
     """Format a concise confirmation summary for the upgrade review modal."""
+    mode = validate_replacement_mode(replacement_mode)
+    mode_name, mode_summary, warning = REPLACEMENT_MODES[mode]
     price = ultra_offer["phases"][0]
     source_desc = ", ".join(source["products"])
     purchased = f" (purchased {source['purchased_at']})" if source.get("purchased_at") else ""
+    charge_line = (
+        f"Due today: {price['formatted']} ({price['currency']}). Confirm the Next charge date in Google Play."
+        if mode == CHARGE_FULL_PRICE
+        else "Today's charge and Next charge date are determined by Google Play (it may reject this mode with code=5)."
+    )
     lines = [
-        UPGRADE_WARNING,
+        warning,
         f"Account: {account}",
         f"Existing Pro: {source_desc}{purchased} · auto-renewing enabled",
         f"Target Ultra {ultra_offer['label']} ({ultra_offer['product']}): {price['formatted']} ({price['currency']}) / month",
-        f"Due today: {price['formatted']} ({price['currency']}). Confirm the Next charge date in Google Play.",
+        f"Replacement mode: {mode_name} ({mode}) — {mode_summary}",
+        charge_line,
     ]
     if play_store_warning:
         lines.append(f"Play Store notice: {play_store_warning}")
@@ -376,11 +449,17 @@ def _safe_play_store_warning(serial: str, *, adb_locator=locate_adb,
 
 def run(serial: str, account: str, *, product: str | None = None,
         source_product: str | None = None, approved: str | None = None,
+        replacement_mode: int = CHARGE_FULL_PRICE,
         bridge_factory=_open_bridge, prepare=None,
         play_version_reader=None) -> int:
-    """Scan existing Pro subscriptions / Ultra prices, or launch approved mode-5 upgrade."""
+    """Scan existing Pro subscriptions / Ultra prices, or launch approved Pro -> Ultra upgrade."""
     if not _SERIAL_RE.fullmatch(serial) or not _ACCOUNT_RE.fullmatch(account):
         print("[X] A valid Android device and Google Play account are required.")
+        return 1
+    try:
+        mode = validate_replacement_mode(replacement_mode)
+    except ValueError:
+        print("[X] Selected replacement mode is invalid.")
         return 1
     if approved is not None:
         if (product not in ULTRA_LABELS
@@ -422,11 +501,11 @@ def run(serial: str, account: str, *, product: str | None = None,
                 return 2
             chosen_source = matching_sources[0]
             chosen_ultra = ultra_offers[0]
-            if upgrade_approval_digest(chosen_source["products"], _public_ultra(chosen_ultra)) != approved:
+            if upgrade_approval_digest(chosen_source["products"], _public_ultra(chosen_ultra), mode) != approved:
                 print(UPGRADE_CHANGED)
                 return 2
 
-            result = bridge.launch(build_upgrade_launch_message(chosen_source, chosen_ultra)) or {}
+            result = bridge.launch(build_upgrade_launch_message(chosen_source, chosen_ultra, mode)) or {}
             raw_code = result.get("code")
             if type(raw_code) not in (int, str) or raw_code not in (0, "0"):
                 print("EPLUS_ISSUE:billing_flow_error", flush=True)
@@ -484,6 +563,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--account", required=True)
     parser.add_argument("--product", choices=tuple(ULTRA_LABELS), default=None)
     parser.add_argument("--source-product", default=None)
+    parser.add_argument("--replacement-mode", type=int, choices=tuple(REPLACEMENT_MODES), default=CHARGE_FULL_PRICE)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--scan", action="store_true")
     mode.add_argument("--approve", metavar="REVIEW_DIGEST")
@@ -496,6 +576,7 @@ def main(argv: list[str] | None = None) -> int:
     return run(
         args.serial, args.account, product=args.product,
         source_product=args.source_product, approved=args.approve,
+        replacement_mode=args.replacement_mode,
         prepare=_close_blocking_apps,
     )
 

@@ -48,29 +48,38 @@ def open_android_accounts(serial, *, single_device=False):
     return "opened"
 
 
-def read_active_play_profile(close_apps=False, serial=None):
+def _prepare_active_device(serial=None):
     from device_diagnostics import locate_adb
     from device_selector import (
-        adb_command, close_blocking_apps, online_serials, prefer_alias, same_boot_transports,
+        adb_command, online_serials, prefer_alias, same_boot_transports,
     )
-    import ultra0
 
     adb = locate_adb()
     if not adb:
-        return {"status": "adb_missing"}
+        return None, None, {"status": "adb_missing"}
     online = online_serials(adb, distinguish_failure=True)
     if online is None:
-        return {"status": "adb_error"}
+        return None, None, {"status": "adb_error"}
     if not online:
-        return {"status": "device_missing"}
+        return None, None, {"status": "device_missing"}
     if serial and serial not in online:
-        return {"status": "device_mismatch"}
+        return None, None, {"status": "device_mismatch"}
     serial = serial or prefer_alias(online)
     if not same_boot_transports(adb, serial, online):
-        return {"status": "device_ambiguous"}
+        return None, None, {"status": "device_ambiguous"}
     probe = adb_command(adb, "-s", serial, "shell", "echo", "eplus-adb-check", timeout=6)
     if probe is None or probe.returncode or probe.stdout.strip() != "eplus-adb-check":
-        return {"status": "adb_shell_unresponsive"}
+        return None, None, {"status": "adb_shell_unresponsive"}
+    return adb, serial, None
+
+
+def read_active_play_profile(close_apps=False, serial=None):
+    from device_selector import close_blocking_apps
+    import ultra0
+
+    adb, serial, failure = _prepare_active_device(serial)
+    if failure is not None:
+        return failure
     ultra0.ADB, ultra0.SERIAL = adb, serial
     if close_apps:
         # Opt-in (Pro): an open Google One or Google Pay window can break UI capture.
@@ -84,10 +93,31 @@ def read_active_play_profile(close_apps=False, serial=None):
     return {"status": "ready", "account": account, "serial": serial}
 
 
-def resolve_value(command, serial=None, vmindex=None, close_apps=False):
+def switch_play_accounts(account, serial=None):
+    import ultra0
+
+    normalized = (account or "").strip().lower()
+    if not re.fullmatch(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}", normalized) or len(normalized) > 254:
+        return {"status": "invalid_account"}
+    adb, resolved, failure = _prepare_active_device(serial)
+    if failure is not None:
+        return failure
+    ultra0.ADB, ultra0.SERIAL = adb, resolved
+    try:
+        result = ultra0.switch_play_and_google_one(normalized)
+    except ultra0.UICaptureError:
+        return {"status": "ui_capture_failed"}
+    if isinstance(result, dict) and result.get("status") == "ready":
+        return {**result, "serial": resolved}
+    return result if isinstance(result, dict) else {"status": "switch_failed"}
+
+
+def resolve_value(command, serial=None, vmindex=None, close_apps=False, account=None):
     with contextlib.redirect_stdout(io.StringIO()):
         if command == "active-play-profile":
             return json.dumps(read_active_play_profile(close_apps=close_apps, serial=serial), separators=(",", ":"))
+        if command == "switch-play-accounts":
+            return json.dumps(switch_play_accounts(account, serial=serial), separators=(",", ":"))
         if command == "adb":
             import setup_env
             return str(setup_env.find_adb())
@@ -137,24 +167,34 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="ASCII-safe runtime metadata lookup")
     parser.add_argument("command", choices=("adb", "device", "connect-device", "start-mumu",
                                            "play-account", "play-accounts", "play-accounts-existing",
-                                           "active-play-profile",
+                                           "active-play-profile", "switch-play-accounts",
                                            "android-account-settings", "android-account-settings-connected"))
     parser.add_argument("--serial", help="ADB device serial for account commands")
+    parser.add_argument("--account", help="Target Google account email for Android UI switching")
     parser.add_argument("--vmindex", type=int, help="Existing MuMu instance number")
     parser.add_argument("--close-apps", action="store_true",
                         help="active-play-profile only: close Google One and Google Pay if running first")
     args = parser.parse_args(argv)
     if args.command in ("play-account", "play-accounts", "play-accounts-existing") and not args.serial:
         parser.error("--serial is required for Play account lookup")
+    if args.command == "switch-play-accounts":
+        email = (args.account or "").strip()
+        if not re.fullmatch(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}", email):
+            parser.error("A valid --account email is required to switch Play and Google One accounts")
+        if args.serial is not None and not re.fullmatch(r"[A-Za-z0-9._:/-]{1,90}", args.serial):
+            parser.error("Invalid --serial for Play account switching")
     settings_requires_serial = args.command == "android-account-settings"
     settings_has_serial = args.command == "android-account-settings-connected" and args.serial is not None
     if (settings_requires_serial or settings_has_serial) and not re.fullmatch(
             r"[A-Za-z0-9._:/-]{1,90}", args.serial or ""):
         parser.error("A valid --serial is required to open Android account settings")
     try:
-        value = (resolve_value(args.command, args.serial, args.vmindex)
-                 if args.command == "start-mumu"
-                 else resolve_value(args.command, args.serial, close_apps=args.close_apps))
+        if args.command == "start-mumu":
+            value = resolve_value(args.command, args.serial, args.vmindex)
+        elif args.command == "switch-play-accounts":
+            value = resolve_value(args.command, args.serial, account=args.account)
+        else:
+            value = resolve_value(args.command, args.serial, close_apps=args.close_apps)
     except RuntimeUICaptureError:
         return 23
     except (Exception, SystemExit) as exc:

@@ -13,9 +13,11 @@ from device_diagnostics import (
 from multiline_ultra import FridaBridge, StateError
 from ultra_checkout import ULTRA, ULTRA_LABELS
 from ultra_upgrade import (
-    CHARGE_FULL_PRICE, UPGRADE_CHANGED, UPGRADE_LAUNCHED, UPGRADE_SCAN,
-    parse_upgrade_scan, review_dates, run, select_ultra_quotes, select_upgrade_sources,
-    upgrade_approval_digest,
+    CHARGE_FULL_PRICE, CHARGE_PRORATED_PRICE, DEFERRED, REPLACEMENT_MODES,
+    UPGRADE_CHANGED, UPGRADE_LAUNCHED, UPGRADE_SCAN, WITHOUT_PRORATION,
+    WITH_TIME_PRORATION, build_upgrade_launch_message, main, parse_upgrade_scan,
+    review_dates, run, select_ultra_quotes, select_upgrade_sources,
+    upgrade_approval_digest, upgrade_review_text,
 )
 
 ULTRA20 = "g1.20tb.v2"
@@ -350,6 +352,72 @@ class UltraUpgradeTests(unittest.TestCase):
         self.assertNotIn("null, ctxRef.getClassLoader())", FRIDA_JS)
         body = FRIDA_JS.split("onQueryPurchasesResponse: function(result, list) {", 1)[1].split("onQueryPurchasesResponse:", 1)[0]
         self.assertIn("L(dexLoader);", body.split("Purchase", 1)[0])
+
+    def test_replacement_modes_bind_approval_digest_and_reject_invalid_or_cross_mode(self):
+        purchases = [_purchase(["g1.2tb.ai.12months_eft"], token="SECRET-PRO-TOKEN")]
+        offers = [_ultra_offer(ULTRA20, 99990000, token="SECRET-20TB")]
+        _, scan_out = _invoke(_UpgradeBridge(purchases, offers), play_version_reader=lambda _: "")
+        parsed = parse_upgrade_scan(scan_out)
+        source = parsed["sources"][0]
+        ultra_20 = parsed["ultra_offers"][0]
+
+        for mode in (WITH_TIME_PRORATION, CHARGE_PRORATED_PRICE, WITHOUT_PRORATION, CHARGE_FULL_PRICE, DEFERRED):
+            with self.subTest(mode=mode):
+                digest = upgrade_approval_digest(source["products"], ultra_20, mode)
+                summary = upgrade_review_text(source, ultra_20, "te***@example.com", replacement_mode=mode)
+                self.assertIn(REPLACEMENT_MODES[mode][0], summary)
+                self.assertIn("Google Play", summary)
+                if mode != CHARGE_FULL_PRICE:
+                    self.assertNotIn("$0", summary)
+                    self.assertNotEqual(digest, upgrade_approval_digest(source["products"], ultra_20, CHARGE_FULL_PRICE))
+
+                launch_bridge = _UpgradeBridge(purchases, offers)
+                code, launch_out = _invoke(
+                    launch_bridge,
+                    product=ULTRA20,
+                    source_product="g1.2tb.ai.12months_eft",
+                    approved=digest,
+                    replacement_mode=mode,
+                )
+                self.assertEqual(code, 0)
+                self.assertIn(UPGRADE_LAUNCHED, launch_out)
+                self.assertEqual(launch_bridge.launched[0]["replacementMode"], mode)
+
+                wrong_mode = CHARGE_FULL_PRICE if mode != CHARGE_FULL_PRICE else WITH_TIME_PRORATION
+                blocked_bridge = _UpgradeBridge(purchases, offers)
+                blocked_code, blocked_out = _invoke(
+                    blocked_bridge,
+                    product=ULTRA20,
+                    source_product="g1.2tb.ai.12months_eft",
+                    approved=digest,
+                    replacement_mode=wrong_mode,
+                )
+                self.assertEqual(blocked_code, 2)
+                self.assertIn(UPGRADE_CHANGED, blocked_out)
+                self.assertEqual(blocked_bridge.launched, [])
+
+        for bad in (0, 4, 99, True, "5"):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    build_upgrade_launch_message(purchases[0], _ultra_offer(ULTRA20), bad)
+                bad_code, bad_out = _invoke(_UpgradeBridge(purchases, offers), replacement_mode=bad)
+                self.assertEqual(bad_code, 1)
+                self.assertIn("invalid", bad_out.lower())
+
+        cli_digest = upgrade_approval_digest(source["products"], ultra_20, WITH_TIME_PRORATION)
+        cli_bridge = _UpgradeBridge(purchases, offers)
+        with patch("ultra_upgrade.run", return_value=0) as run_mock:
+            rc = main([
+                "--serial", "emulator-5554",
+                "--account", "tester@example.com",
+                "--product", ULTRA20,
+                "--source-product", "g1.2tb.ai.12months_eft",
+                "--replacement-mode", "1",
+                "--approve", cli_digest,
+            ])
+        self.assertEqual(rc, 0)
+        self.assertEqual(run_mock.call_args.kwargs["replacement_mode"], 1)
+        self.assertEqual(cli_bridge.launched, [])
 
 
 if __name__ == "__main__":
