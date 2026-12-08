@@ -1,6 +1,6 @@
 # ePlus AI Toolkit — Tiếng Việt
 
-<!-- Source README.md git-blob: cb16c14d77e838c5e51795dde76e00beca202acf -->
+<!-- Source README.md git-blob: 09e1cc848cd1a0aa76bb781123d05bd22d4d0948 -->
 
 [English](README.md) · **Tiếng Việt** · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md) · [Bahasa Indonesia](README.id.md) · [Filipino](README.fil.md) · [Русский](README.ru.md)
 
@@ -13,6 +13,8 @@
 
 > [!CAUTION]
 > Google Play có thể thu đủ phí tháng ngay hôm nay. Trước khi xác nhận trên Android, hãy kiểm tra tài khoản, số tiền phải trả và ngày gia hạn. Việc mở màn hình thanh toán chưa xác nhận gói đã kích hoạt hoặc bạn sẽ được hoàn tiền.
+
+**Đã đăng ký Pro?** Vào **Ultra → Upgrade existing Pro** để xem [hướng dẫn nâng cấp chính thức](docs/ultra-upgrade-research.md). Tính năng này không quét hay bắt đầu giao dịch; hãy kiểm tra giá thực tế, điều kiện và ngày gia hạn trong Google One.
 
 ![Giao diện ePlus AI Toolkit](images/terminal-ui-overview.png)
 
