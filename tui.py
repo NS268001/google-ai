@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import base64
 import hashlib
+import io
 import json
 import os
 import signal
@@ -20,21 +21,32 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import time
+from rich import box
+from rich.console import Console
 from rich.markup import escape
+from rich.table import Table
+from rich.text import Text
 from textual import on, work
 from textual.app import App, ComposeResult
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
-from textual.widgets import Button, Link, RichLog, Select, SelectionList, Static
+from textual.widgets import Button, Input, Link, RichLog, Select, SelectionList, Static
 
 from offer_discovery import parse_step1, offer_details
+from sku_catalog import adaptive_plan_labels, display_plan_name
 from tui_core import STAGES, Outcome, UpdateStatus, check_toolkit_update, toolkit_build, \
     command_for_step, mask_email, account_picker_options, redact_diagnostic, \
     needs_setup, outcome_for_stage, read_fresh_report, cli_issue_outcome, \
     readable_issue_line, report_summary, safe_launch_diagnostic, validate_step, \
-    offer_list_state, pro_scan_is_partial, parse_pro_stack_scan, filter_pro_offer_review, PRO_15_MONTH_PRODUCT, PRO_STACK_LAUNCHED_MARKER, PRO_STACK_CHANGED_MARKER
+    offer_list_state, pro_scan_is_partial, parse_pro_stack_scan, filter_pro_offer_review, PRO_15_MONTH_PRODUCT, \
+    PRO_STACK_SCAN_MARKER, PRO_STACK_LAUNCHED_MARKER, PRO_STACK_CHANGED_MARKER, PRO_STACK_NOT_OPENED_MARKER
 from device_diagnostics import (
     ConnectionDiagnosis, ConnectionStatus, inspect_connection, locate_adb, open_google_one_listing, poll_connection,
+)
+from ultra_upgrade import (
+    CHARGE_FULL_PRICE, REPLACEMENT_MODES, UPGRADE_AFTER_LAUNCH, UPGRADE_CHANGED,
+    UPGRADE_LAUNCHED, UPGRADE_SCAN, parse_upgrade_scan, replacement_mode_label,
+    upgrade_approval_digest, upgrade_review_text,
 )
 from stage_history import latest_history, read_history, record_history
 from ultra_checkout import parse_scan, approval_digest, review_text, LAUNCHED, CHANGED, ULTRA, ULTRA_LABELS, AFTER_LAUNCH
@@ -141,12 +153,12 @@ class Approval(ModalScreen[bool]):
     CSS = """
     Approval { align: center middle; background: #070d19 75%; }
     #approval_card {
-        width: 66; max-width: 92%; height: auto; max-height: 95%;
-        padding: 1 3; background: #15243a; border: round #3d6383;
+        width: 68; max-width: 94%; height: auto; max-height: 94%;
+        padding: 1 2; background: #142236; border: round #4c7da4;
     }
-    #approval_title { text-style: bold; color: #ebf5ff; margin-bottom: 1; }
+    #approval_title { text-style: bold; color: #f4f9ff; margin-bottom: 1; }
     #approval_scroll { height: auto; max-height: 50vh; min-height: 0; overflow-y: auto; }
-    #approval_message { color: #c9d8e8; margin-bottom: 1; }
+    #approval_message { color: #d6e4f2; margin-bottom: 1; }
     #approval_actions { height: 3; min-height: 3; align-horizontal: right; }
     #approval_actions Button { margin-left: 1; }
     """
@@ -175,15 +187,32 @@ class ProOfferReview(ModalScreen[list[str] | None]):
     BINDINGS = [("escape", "cancel_review", "Cancel")]
 
     CSS = """
-    ProOfferReview { align: center middle; }
-    #pro_review_card { width: 76; max-width: 95%; height: 95%; max-height: 28;
-                       padding: 0 2; border: round #557287; background: #15243a; }
-    #pro_review_scroll { height: 1fr; min-height: 2; }
-    #pro_review_custom { height: 8; }
-    #pro_review_warning { color: #f2bd66; height: auto; }
-    #pro_review_rows { height: auto; }
-    #pro_review_count { height: 1; }
-    #pro_review_footer { height: auto; }
+    ProOfferReview { align: center middle; background: #070d19 75%; }
+    #pro_review_card { width: 96; max-width: 98%; height: 100%; max-height: 31;
+                       padding: 0 1; border: round #4c7da4; background: #142236; }
+    #pro_review_card .section { text-style: bold; color: #f4f9ff; margin-bottom: 0; }
+    #pro_review_scroll { height: 1fr; min-height: 3; }
+    #pro_review_bulk { height: auto; margin-bottom: 0; align-horizontal: right; }
+    #pro_review_bulk Button { width: auto; min-width: 12; height: 1; min-height: 1; margin-left: 1;
+                              border: none; padding: 0 1; background: #18364e; color: #8ae9f5; }
+    #pro_review_bulk Button:hover, #pro_review_bulk Button:focus { background: #234d6e; color: #ffffff; text-style: bold; }
+    #pro_review_custom {
+        height: 8; min-height: 4; border: round #385873; background: #0d1b2c; margin-bottom: 1;
+    }
+    #pro_review_custom > .selection-list--button,
+    #pro_review_custom > .selection-list--button-highlighted {
+        color: #0d1b2c; background: #0d1b2c;
+    }
+    #pro_review_custom > .selection-list--button-selected {
+        color: #6ef2b4; background: #12382c; text-style: bold;
+    }
+    #pro_review_custom > .selection-list--button-selected-highlighted {
+        color: #a6ffcf; background: #184b3b; text-style: bold;
+    }
+    #pro_review_warning { color: #ffd37a; background: #2c2112; padding: 0 1; margin: 0; height: auto; }
+    #pro_review_rows { height: auto; color: #c8daeb; }
+    #pro_review_count { height: 1; color: #9ecce8; text-style: bold; margin-bottom: 0; }
+    #pro_review_footer { height: auto; color: #b9cde0; margin-top: 0; }
     #pro_review_actions { height: 3; }
     #pro_review_actions Button { width: 1fr; }
     """
@@ -192,6 +221,53 @@ class ProOfferReview(ModalScreen[list[str] | None]):
         super().__init__()
         self.trials = trials
         self.partial = partial
+        labels = adaptive_plan_labels([
+            (display_plan_name(item["product"]), item["label"], item["product"],
+             item.get("base_plan_id", ""), item.get("offer", ""))
+            for item in trials
+        ])
+        # Filtering returns the original rows, so labels remain stable across modes.
+        self._plan_labels = dict(zip(map(id, trials), labels))
+
+    def _choice_label(self, item: dict) -> str:
+        suffix = " · Active in Play" if item.get("active") else ""
+        return f"{self._plan_labels[id(item)]} · {item['label']}{suffix}"
+
+    def _offer_table(self, rows: list[dict]) -> Text:
+        if not rows:
+            return Text("No offers selected.", style="#ffb3b3")
+        app_width = self.app.size.width if self.is_mounted and self.app.size.width else 96
+        card_width = min(96, max(54, int(app_width * 0.98)))
+        avail = max(48, card_width - 6)
+        table = Table(
+            box=box.ROUNDED, expand=True, padding=(0, 1),
+            border_style="#385873", header_style="bold #8edff1",
+        )
+        table.add_column("#", justify="right", style="#7ea4c4", no_wrap=True)
+        table.add_column("Period", style="#e6f1fa", no_wrap=True)
+        table.add_column("Plan", style="#ffffff", overflow="fold")
+        table.add_column("Note", no_wrap=True)
+        for idx, item in enumerate(rows, 1):
+            if item.get("active"):
+                note = Text("Active", style="bold #ffd479")
+            elif item["product"] == PRO_15_MONTH_PRODUCT:
+                note = Text("15m warn", style="bold #ffd479")
+            else:
+                note = Text("$0 trial", style="#7ef0b8")
+            cells: list[object] = [
+                str(idx),
+                str(item.get("label") or "unknown"),
+                self._plan_labels[id(item)],
+            ]
+            cells.append(note)
+            table.add_row(*cells)
+        buf = io.StringIO()
+        console = Console(
+            file=buf, width=avail, height=25, legacy_windows=False,
+            force_terminal=True, color_system="truecolor",
+        )
+        console.print(table)
+        return Text.from_ansi(buf.getvalue().rstrip("\r\n"))
 
     def compose(self) -> ComposeResult:
         with Vertical(id="pro_review_card"):
@@ -203,7 +279,10 @@ class ProOfferReview(ModalScreen[list[str] | None]):
             yield Static("", id="pro_review_warning")
             yield Static("", id="pro_review_count", markup=False)
             with VerticalScroll(id="pro_review_scroll"):
-                yield SelectionList(*[(item["product"], i, True)
+                with Horizontal(id="pro_review_bulk"):
+                    yield Button("Select all", id="pro_review_select_all")
+                    yield Button("Clear", id="pro_review_clear")
+                yield SelectionList(*[(self._choice_label(item), i, not bool(item.get("active")))
                                       for i, item in enumerate(self.trials)],
                                     id="pro_review_custom")
                 yield Static("", id="pro_review_rows", markup=False)
@@ -215,6 +294,10 @@ class ProOfferReview(ModalScreen[list[str] | None]):
     def on_mount(self) -> None:
         self._refresh_review()
 
+    def on_resize(self) -> None:
+        if self.is_mounted:
+            self._refresh_review()
+
     @on(Select.Changed, "#pro_review_mode")
     def review_mode_changed(self) -> None:
         self._refresh_review()
@@ -223,20 +306,40 @@ class ProOfferReview(ModalScreen[list[str] | None]):
     def review_selection_changed(self) -> None:
         self._refresh_review()
 
+    @on(Button.Pressed, "#pro_review_select_all")
+    def select_all_pressed(self) -> None:
+        self.query_one("#pro_review_custom", SelectionList).select_all()
+        self._refresh_review()
+
+    @on(Button.Pressed, "#pro_review_clear")
+    def clear_pressed(self) -> None:
+        self.query_one("#pro_review_custom", SelectionList).deselect_all()
+        self._refresh_review()
+
     def _refresh_review(self) -> None:
         mode = self.query_one("#pro_review_mode", Select).value
         choices = self.query_one("#pro_review_custom", SelectionList)
-        choices.display = mode == "custom"
+        is_custom = mode == "custom"
+        choices.display = is_custom
+        self.query_one("#pro_review_bulk").display = is_custom
         rows = filter_pro_offer_review(self.trials, mode, choices.selected)
-        self.query_one("#pro_review_count", Static).update(f"{len(rows)} observed offer(s) shown.")
+        active_skipped = sum(1 for item in self.trials if item.get("active"))
+        if is_custom:
+            count_text = f"{len(rows)} observed offer(s) shown. ({len(rows)} of {len(self.trials)} selected)"
+        else:
+            count_text = f"{len(rows)} observed offer(s) shown."
+            if active_skipped:
+                count_text += f" ({active_skipped} active in Play skipped)"
+        self.query_one("#pro_review_count", Static).update(count_text)
         self.query_one("#pro_review_continue", Button).disabled = not rows
-        self.query_one("#pro_review_rows", Static).update("\n".join(
-            f"{item['label']}  |  {item['product']}" for item in rows) or "No offers selected.")
+        self.query_one("#pro_review_rows", Static).update(self._offer_table(rows))
         warning = ("Community reports possible Antigravity limits for the 15-month trial; "
                    "not confirmed by Google. " if any(item["product"] == PRO_15_MONTH_PRODUCT for item in rows) else "")
+        active_note = ("Active in Play offer(s) skipped by default; use Custom Selection to review. "
+                       if active_skipped and not is_custom else "")
         self.query_one("#pro_review_warning", Static).update(
             ("Partial scan. All Offers includes only offers observed in this scan. " if self.partial else "")
-            + warning + "Antigravity compatibility is not guaranteed.")
+            + active_note + warning + "Antigravity compatibility is not guaranteed.")
 
     @on(Button.Pressed, "#pro_review_continue")
     def continue_review(self) -> None:
@@ -279,6 +382,153 @@ class SetupNotice(ModalScreen[None]):
 
     @on(Button.Pressed, "#notice_close")
     def close_notice(self) -> None:
+        self.dismiss(None)
+
+
+class ProToUltraReview(ModalScreen[tuple[str, str, str, int] | None]):
+    """Review an active Pro subscription, target Ultra tier and replacement mode."""
+
+    BINDINGS = [("escape", "cancel_upgrade", "Cancel")]
+    CSS = """
+    ProToUltraReview { align: center middle; background: #070d19 75%; }
+    #pro_ultra_card {
+        width: 84; max-width: 96%; height: 94%; max-height: 33;
+        padding: 0 2; background: #142236; border: round #4c7da4;
+    }
+    #pro_ultra_title { text-style: bold; color: #f4f9ff; margin: 1 0; }
+    #pro_ultra_scroll { height: 1fr; min-height: 2; overflow-y: auto; }
+    #pro_ultra_scroll Static { height: auto; margin-bottom: 0; color: #9ecce8; text-style: bold; }
+    #pro_ultra_scroll Select { margin-bottom: 1; }
+    #pro_ultra_scroll #pro_ultra_summary {
+        color: #dbe9f6; text-style: none; padding: 0 1;
+        background: #0d1b2c; border: round #385873;
+    }
+    #pro_ultra_actions { height: 3; min-height: 3; dock: bottom; align-horizontal: right; }
+    #pro_ultra_actions Button { margin-left: 1; }
+    ProToUltraReview.compact #pro_ultra_card { height: 100%; }
+    ProToUltraReview.compact #pro_ultra_title { margin: 0; }
+    ProToUltraReview.compact #pro_ultra_scroll Select { margin-bottom: 0; }
+    """
+
+    def __init__(self, scan_data: dict, account: str, *, preferred_product: str = "") -> None:
+        super().__init__()
+        self.scan_data = scan_data
+        self.account = account
+        self.eligible_sources = [s for s in scan_data["sources"] if s["eligible"]]
+        self.ineligible_sources = [s for s in scan_data["sources"] if not s["eligible"]]
+        self.ultra_offers = list(scan_data["ultra_offers"])
+        self.play_store_warning = scan_data.get("play_store_warning", "")
+        offer_products = [u["product"] for u in self.ultra_offers]
+        self.default_target = preferred_product if preferred_product in offer_products else offer_products[0]
+        sources = self.eligible_sources + self.ineligible_sources
+        source_labels = adaptive_plan_labels([
+            (", ".join(display_plan_name(p) for p in row["products"]),
+             row.get("purchased_at", ""), ", ".join(row["products"]), "", "")
+            for row in sources
+        ])
+        self._source_labels = dict(zip(map(id, sources), source_labels))
+        target_labels = adaptive_plan_labels([
+            (display_plan_name(row["product"]), row["phases"][0]["formatted"],
+             row["product"], row.get("base_plan_id", ""), row.get("offer", ""))
+            for row in self.ultra_offers
+        ])
+        self._target_labels = dict(zip(map(id, self.ultra_offers), target_labels))
+
+    def compose(self) -> ComposeResult:
+        source_options = [
+            (
+                self._source_labels[id(row)] + (f" ({row['purchased_at']})" if row.get("purchased_at") else ""),
+                row["source_product"],
+            )
+            for row in self.eligible_sources
+        ]
+        target_options = [
+            (
+                f"{self._target_labels[id(row)]} · {row['phases'][0]['formatted']} / mo",
+                row["product"],
+            )
+            for row in self.ultra_offers
+        ]
+        mode_options = [(replacement_mode_label(mode), mode) for mode in REPLACEMENT_MODES]
+        with Vertical(id="pro_ultra_card"):
+            yield Static("Review Pro → Ultra upgrade (paid)", id="pro_ultra_title", markup=False)
+            with VerticalScroll(id="pro_ultra_scroll", can_focus=True):
+                yield Static("Active Pro subscription to replace", markup=False)
+                yield Select(source_options, value=self.eligible_sources[0]["source_product"],
+                             allow_blank=False, id="pro_ultra_source")
+                yield Static("Target Ultra plan", markup=False)
+                yield Select(target_options, value=self.default_target,
+                             allow_blank=False, id="pro_ultra_target")
+                yield Static("Upgrade method", markup=False)
+                yield Select(mode_options, value=CHARGE_FULL_PRICE,
+                             allow_blank=False, id="pro_ultra_mode")
+                yield Static("", id="pro_ultra_summary", markup=False)
+            with Horizontal(id="pro_ultra_actions"):
+                yield Button("Cancel", id="pro_ultra_cancel")
+                yield Button("Continue", id="pro_ultra_continue", variant="warning")
+
+    def on_mount(self) -> None:
+        self.set_class(self.app.size.height <= 22, "compact")
+        self._refresh_summary()
+
+    def on_resize(self, event) -> None:
+        self.set_class(event.size.height <= 22, "compact")
+
+    @on(Select.Changed, "#pro_ultra_source")
+    @on(Select.Changed, "#pro_ultra_target")
+    @on(Select.Changed, "#pro_ultra_mode")
+    def selection_changed(self) -> None:
+        self._refresh_summary()
+
+    def _selected_choice(self) -> tuple[dict, dict, int] | None:
+        source_id = self.query_one("#pro_ultra_source", Select).value
+        target_id = self.query_one("#pro_ultra_target", Select).value
+        mode = self.query_one("#pro_ultra_mode", Select).value
+        source = next((row for row in self.eligible_sources if row["source_product"] == source_id), None)
+        ultra = next((row for row in self.ultra_offers if row["product"] == target_id), None)
+        if source is None or ultra is None or type(mode) is not int or mode not in REPLACEMENT_MODES:
+            return None
+        return (source, ultra, mode)
+
+    def _refresh_summary(self) -> None:
+        choice = self._selected_choice()
+        continue_button = self.query_one("#pro_ultra_continue", Button)
+        summary = self.query_one("#pro_ultra_summary", Static)
+        if choice is None:
+            continue_button.disabled = True
+            summary.update("Select an eligible Pro subscription, target Ultra plan and upgrade method.")
+            return
+        source, ultra, mode = choice
+        continue_button.disabled = False
+        text = upgrade_review_text(
+            source, ultra, self.account, play_store_warning=self.play_store_warning,
+            replacement_mode=mode, source_label=self._source_labels[id(source)],
+            target_label=self._target_labels[id(ultra)],
+        )
+        if self.ineligible_sources:
+            skipped = ", ".join(self._source_labels[id(s)] + (f" ({s['purchased_at']})" if s.get("purchased_at") else "")
+                                for s in self.ineligible_sources)
+            text += f"\nSkipped non-upgradable subscription(s): {skipped}"
+        summary.update(text)
+
+    @on(Button.Pressed, "#pro_ultra_continue")
+    def continue_pressed(self) -> None:
+        choice = self._selected_choice()
+        if choice is None or self.query_one("#pro_ultra_continue", Button).disabled:
+            return
+        source, ultra, mode = choice
+        self.dismiss((
+            source["source_product"],
+            ultra["product"],
+            upgrade_approval_digest(source["products"], ultra, mode),
+            mode,
+        ))
+
+    @on(Button.Pressed, "#pro_ultra_cancel")
+    def cancel_pressed(self) -> None:
+        self.action_cancel_upgrade()
+
+    def action_cancel_upgrade(self) -> None:
         self.dismiss(None)
 
 
@@ -337,50 +587,219 @@ class MissingAppNotice(SetupNotice):
         self.query_one("#notice_close", Button).disabled = False
 
 
-class AccountPicker(ModalScreen[str | None]):
-    """Choose a target from Android account candidates, not a billing identity."""
+class AccountPicker(ModalScreen[object]):
+    """Choose a target account or switch Android Play and Google One profiles."""
     CSS = """
     AccountPicker { align: center middle; background: #071526 80%; }
-    #account_picker { width: 64; max-width: 94%; height: auto; padding: 1 2;
+    #account_picker { width: 78; max-width: 96%; height: 94%; max-height: 24; padding: 1 2;
                       background: #15243a; border: round #3d6383; }
+    AccountPicker.empty #account_picker { max-height: 15; }
+    #account_picker_scroll { width: 100%; height: 1fr; min-height: 2; overflow-y: auto; }
+    #account_picker_current { color: #b7d7f0; margin-bottom: 1; }
+    #account_picker_hint { color: #9fc0db; margin-bottom: 1; }
     #account_choice { width: 100%; }
-    #account_remove { width: 100%; margin-top: 1; }
-    #account_picker_actions { height: 3; margin-top: 1; }
-    #account_picker_actions Button { width: 1fr; }
+    #account_switch_status { margin-top: 1; padding: 0 1; background: #102033;
+                             border-left: outer #4c86b5; color: #dbefff; display: none; }
+    #account_switch_status.error { border-left: outer #d97373; color: #ffd4d4; }
+    #account_remove { width: 100%; margin-top: 1; height: 3; min-height: 1;
+                      background: #1a2d44; border: round #476885; }
+    #account_picker_actions { width: 100%; height: auto; dock: bottom; margin-top: 1; }
+    #account_picker_actions Button { width: 1fr; min-width: 0; margin-right: 1; }
+    #account_picker_actions Button.last { margin-right: 0; }
+    AccountPicker.compact #account_picker { padding: 0 2; }
+    AccountPicker.compact #account_picker_current,
+    AccountPicker.compact #account_picker_hint { margin-bottom: 0; }
+    AccountPicker.compact #account_remove { height: 1; min-height: 1; border: none; }
+    AccountPicker.narrow #account_picker_actions { layout: vertical; margin-top: 1; }
+    AccountPicker.narrow #account_picker_actions Button {
+        width: 100%; height: 1; min-height: 1; border: none; margin: 1 0 0 0;
+    }
+    AccountPicker.narrow #account_picker_actions Button.first { margin-top: 0; }
     """
     REMOVE = "remove"
+    SWITCHED = "switched"
 
     def __init__(self, options: list[tuple[str, str]], *, has_hidden_accounts: bool = False,
-                 can_remove: bool = False) -> None:
+                 can_remove: bool = False, can_switch: bool = False,
+                 serial: str = "", current_account: str | None = None,
+                 verified_account: str | None = None) -> None:
         super().__init__()
         self.options = options
         self.has_hidden_accounts = has_hidden_accounts
         self.can_remove = can_remove
+        self.can_switch = can_switch
+        self.serial = serial
+        self.current_account = (current_account or "").strip().lower() or None
+        self.verified_account = (verified_account or "").strip().lower() or None
+        self._switching = False
+        self._switch_started: float | None = None
+
+    def _default_option_value(self) -> str:
+        preferred = self.verified_account or self.current_account
+        if preferred and any(preferred == account for _, account in self.options):
+            return preferred
+        return self.options[0][1]
+
+    def _current_summary_text(self) -> str:
+        if self.verified_account:
+            return f"Toolkit active account: {mask_email(self.verified_account)} (Play verified)"
+        if self.current_account:
+            return f"Toolkit target account: {mask_email(self.current_account)} (Play unverified)"
+        return "Toolkit target account: not selected yet"
 
     def compose(self) -> ComposeResult:
         with Vertical(id="account_picker"):
-            yield Static("Google accounts on this device", classes="section")
-            if self.options:
-                yield Static("Select the matching profile in Google Play and run Check Device & Offers to verify.")
-                if self.has_hidden_accounts:
-                    yield Static("Some account hints are indistinguishable.")
-                yield Select(self.options, value=self.options[0][1], allow_blank=False, id="account_choice")
-            else:
-                yield Static("No accounts are available to select. You can remove an account in Android settings.")
-            if self.can_remove:
-                yield Button("Remove account in Android", id="account_remove")
-            with Horizontal(id="account_picker_actions"):
-                yield Button("Close", id="account_cancel")
+            with VerticalScroll(id="account_picker_scroll"):
+                yield Static("Google accounts on this device", classes="section")
+                yield Static(self._current_summary_text(), id="account_picker_current")
                 if self.options:
-                    yield Button("Use selected account", id="account_accept", variant="primary")
+                    if self.can_switch:
+                        hint = (
+                            "Switch Play & One changes Play Store and Google One on Android. "
+                            "Use selected sets toolkit filter only."
+                        )
+                        if len(self.options) > 1:
+                            hint += (
+                                " Multi-account tip: Play Billing may stay bound to the installer account; "
+                                "keep one account or reinstall Google One under target."
+                            )
+                    else:
+                        hint = "Select the matching profile in Google Play and run Check Device & Offers to verify."
+                    if self.has_hidden_accounts:
+                        hint += " (Some account hints are indistinguishable.)"
+                    yield Static(hint, id="account_picker_hint")
+                    yield Select(self.options, value=self._default_option_value(),
+                                 allow_blank=False, id="account_choice")
+                else:
+                    yield Static(
+                        "No accounts are available to select. You can remove an account in Android settings.",
+                        id="account_picker_hint",
+                    )
+                yield Static("", id="account_switch_status")
+                if self.can_remove:
+                    yield Button("Remove account in Android", id="account_remove")
+            with Horizontal(id="account_picker_actions"):
+                yield Button("Close", id="account_cancel",
+                             classes=("first" if self.options else "first last"))
+                if self.options:
+                    yield Button(
+                        "Use selected account", id="account_accept",
+                        variant="default" if self.can_switch else "primary",
+                        classes=("" if self.can_switch else "last"),
+                    )
+                    if self.can_switch:
+                        yield Button("Switch Play & One", id="account_switch",
+                                     variant="primary", classes="last")
+
+    def on_mount(self) -> None:
+        self.set_class(not self.options, "empty")
+        self.set_interval(1, self._update_switch_time)
+
+    def on_resize(self, event) -> None:
+        self.set_class(event.size.width < 74, "narrow")
+        self.set_class(event.size.height <= 22, "compact")
+
+    def _update_switch_time(self) -> None:
+        if self._switching and self._switch_started is not None:
+            elapsed = int(time.monotonic() - self._switch_started)
+            self.query_one("#account_switch", Button).label = f"Switching… {elapsed}s"
+
+    def _set_switch_controls_disabled(self, disabled: bool) -> None:
+        for selector in ("#account_choice", "#account_remove", "#account_cancel", "#account_accept", "#account_switch"):
+            for widget in self.query(selector):
+                widget.disabled = disabled
+
+    def _show_switch_status(self, message: str, *, error: bool = False) -> None:
+        status_widget = self.query_one("#account_switch_status", Static)
+        status_widget.update(escape(message))
+        status_widget.set_class(error, "error")
+        status_widget.display = bool(message)
 
     @on(Button.Pressed, "#account_remove")
     def remove_pressed(self) -> None:
-        if self.can_remove:
+        if self.can_remove and not self._switching:
             self.dismiss(self.REMOVE)
+
+    @on(Button.Pressed, "#account_switch")
+    def switch_pressed(self) -> None:
+        if not self.can_switch or not self.options or self._switching or self.app.busy or self.app._diagnosing:
+            return
+        value = self.query_one("#account_choice", Select).value
+        if not any(value == account for _, account in self.options):
+            return
+        self._switching = True
+        self._switch_started = time.monotonic()
+        self._set_switch_controls_disabled(True)
+        self.query_one("#account_switch", Button).label = "Switching… 0s"
+        self._show_switch_status(
+            f"Switching Google Play and Google One to {mask_email(value)} on Android…"
+        )
+        self._run_android_switch(value)
+
+    @work(thread=True, exclusive=True, group="account-switch")
+    def _run_android_switch(self, account: str) -> None:
+        payload: dict = {}
+        error_status = "runtime_lookup_failed"
+        try:
+            raw = self.app._account_runtime_value(
+                "switch-play-accounts", self.serial, account=account, timeout=150,
+            )
+            parsed = json.loads(raw)
+            if isinstance(parsed, dict):
+                payload = parsed
+                error_status = str(parsed.get("status") or "switch_failed")
+        except subprocess.TimeoutExpired:
+            error_status = "lookup_timeout"
+        except (OSError, ValueError, RuntimeError):
+            error_status = "runtime_lookup_failed"
+        try:
+            self.app.call_from_thread(self._android_switch_done, account, payload, error_status)
+        except RuntimeError:
+            pass
+
+    @staticmethod
+    def _switch_failure_message(status: str, target_account: str) -> str:
+        masked = mask_email(target_account)
+        return {
+            "adb_missing": "ADB is unavailable. Run setup/diagnostics first.",
+            "adb_error": "Could not query ADB devices. Reconnect MuMu and retry.",
+            "device_missing": "No Android device is connected over ADB.",
+            "device_mismatch": "The selected Android device is no longer online.",
+            "device_ambiguous": "Multiple Android devices are connected. Leave only one device connected.",
+            "adb_shell_unresponsive": "Android did not respond over ADB. Wait for boot or restart MuMu.",
+            "ui_capture_failed": "Android UI capture failed while reading Google Play or Google One. Retry or restart MuMu.",
+            "lookup_timeout": "Switching timed out on Android. Check MuMu and retry.",
+            "play_app_missing": "Google Play Store is not installed or enabled on this device.",
+            "play_launch_failed": "Could not open Google Play Store on Android. Open it manually and retry.",
+            "play_avatar_not_found": "Could not locate the Play Store profile button. Open Play Store home and retry.",
+            "play_target_not_found": f"{masked} was not visible in Play Store's account list. Select it manually in Google Play.",
+            "play_switch_unverified": f"Could not verify {masked} as the active Play Store profile after switching.",
+            "google_one_missing": f"Google Play switched to {masked}, but Google One is not installed on this device.",
+            "google_one_launch_failed": f"Google Play switched to {masked}, but Google One failed to open.",
+            "google_one_avatar_not_found": f"Google Play switched to {masked}, but Google One's profile button was not found.",
+            "google_one_target_not_found": f"Google Play switched to {masked}, but {masked} was not visible in Google One.",
+            "google_one_switch_unverified": f"Google Play switched to {masked}, but Google One did not confirm the switch.",
+        }.get(status, f"Could not switch Play Store and Google One to {masked} ({status}). Switch manually on Android.")
+
+    def _android_switch_done(self, account: str, payload: dict, status: str) -> None:
+        if not self.is_mounted:
+            return
+        self._switching = False
+        self._switch_started = None
+        if status == "ready" and payload.get("account") == account:
+            self.dismiss((self.SWITCHED, account, payload))
+            return
+        self._set_switch_controls_disabled(False)
+        for btn in self.query("#account_switch"):
+            btn.label = "Switch Play & One"
+        self._show_switch_status(self._switch_failure_message(status, account), error=True)
 
     @on(Button.Pressed, "#account_picker_actions Button")
     def choose(self, event: Button.Pressed) -> None:
+        if event.button.id == "account_switch":
+            return
+        if self._switching:
+            return
         if event.button.id != "account_accept":
             self.dismiss(None)
             return
@@ -541,6 +960,7 @@ class GoogleAITUI(App[None]):
         border: none; background: #10222f; color: #d6e5f0;
     }
     #dashboard_footer #exit { margin-right: 0; }
+    #dashboard_footer #debug.active { color: #59e2ee; text-style: bold; }
     #dashboard_footer Button:focus, #dashboard_footer Button:hover { color: #59e2ee; }
     #screen { height: 1fr; min-height: 0; padding: 0 1; }
     #screen .group_panel Button, #choose_account { border: round #557287; background: #10222f; }
@@ -549,13 +969,18 @@ class GoogleAITUI(App[None]):
     #device, #account {
         width: 1fr; height: 3; background: #12263d;
         border: round #295a7e; padding: 0 1;
+        text-wrap: nowrap; text-overflow: ellipsis;
     }
+    #device.tone-ok, #account.tone-ok { border: round #2f8c68; color: #b7f5d8; }
+    #device.tone-warn, #account.tone-warn { border: round #b88732; color: #ffe09a; }
+    #device.tone-err, #account.tone-err { border: round #b34b4b; color: #ffb3b3; }
     #account { margin-left: 1; }
     #content { height: 1fr; min-height: 0; }
     #results { width: 100%; height: 1fr; min-height: 0; overflow-y: auto; scrollbar-size: 1 1; }
     #group_tabs, .action_row, #progress, #status_header, #live_step, #step_controls, #pro_controls { height: auto; }
-    #group_tabs Button { background: #10222f; color: #d6e5f0; border-bottom: solid #294453; }
-    #group_tabs Button.active-tab { border-bottom: solid #59e2ee; color: #f4fbff; text-style: bold; }
+    #group_tabs Button { background: #0f2030; color: #9db4c7; border-bottom: solid #243c4d; }
+    #group_tabs Button:hover { background: #152b3f; color: #d8eaf8; }
+    #group_tabs Button.active-tab { background: #173c57; border-bottom: solid #59e2ee; color: #ffffff; text-style: bold; }
     #group_tabs Button:focus { text-style: bold; }
     #group_tabs Button, .action_row Button {
         width: 1fr; min-width: 0; height: 3; margin: 0 1 0 0;
@@ -571,7 +996,7 @@ class GoogleAITUI(App[None]):
     #progress Static { width: 1fr; height: 1; content-align: center middle; color: #aabfd0; }
     #progress .running { background: #103b43; color: #59e2ee; text-style: bold; }
     #progress .verified { color: #a0e5ca; }
-    #stack_pro_step { width: 18; margin-left: 1; }
+    #stack_pro_step { width: 18; min-width: 0; height: 3; margin-left: 1; }
     #stage_pro, #stage_ultra_direct { height: 1; color: #aabfd0; }
     #stack_pro_label { width: 1fr; height: 3; border: round #557287; padding: 0 1; }
     #history { display: none; }
@@ -600,20 +1025,30 @@ class GoogleAITUI(App[None]):
     }
     #ultra_direct_row { height: auto; }
     #ultra_checkout { width: 18; min-width: 0; height: 3; margin-left: 1; }
-    #welcome_panel #ultra_scan_stop {
+    #welcome_panel #ultra_scan_stop, #pro_group #pro_scan_stop {
         display: none; width: 18; min-width: 0; height: 3; margin-left: 1;
         border: round #f29d49; background: #9c4a12; color: #fff8ea; text-style: bold;
     }
-    #welcome_panel #ultra_scan_stop:hover, #welcome_panel #ultra_scan_stop:focus {
+    #welcome_panel #ultra_scan_stop:hover, #welcome_panel #ultra_scan_stop:focus,
+    #pro_group #pro_scan_stop:hover, #pro_group #pro_scan_stop:focus {
         border: round #ffd089; background: #b85816; color: #ffffff;
     }
     #ultra_product { width: 1fr; margin: 0; }
     #ultra_product > SelectCurrent { border: round #3d5a73; background: #10222f; padding: 0 1; }
     #ultra_product:focus > SelectCurrent { border: round #59e2ee; }
-    #ultra_warning { height: auto; color: #f4c775; }
+    #ultra_warning { height: auto; background: #2b2113; color: #ffd479; padding: 0 1; margin-bottom: 1; }
+    #ultra_method_row { height: 1; margin-bottom: 1; }
+    #welcome_panel #upgrade_existing {
+        width: auto; min-width: 0; height: 1; min-height: 1; margin-left: 1;
+        border: none; padding: 0 1; background: #16324a; color: #7ae9f5;
+    }
     #welcome_panel #advanced_toggle {
-        display: block; width: auto; min-width: 0; height: 1; min-height: 1;
-        border: none; padding: 0; color: #59e2ee; text-style: underline;
+        display: block; width: 24; min-width: 24; height: 1; min-height: 1;
+        border: none; padding: 0 1; background: #16324a; color: #7ae9f5;
+    }
+    #welcome_panel #upgrade_existing:hover, #welcome_panel #upgrade_existing:focus,
+    #welcome_panel #advanced_toggle:hover, #welcome_panel #advanced_toggle:focus {
+        background: #1f4666; color: #ffffff; text-style: bold;
     }
     #progress { display: none; }
     #refresh_offers { display: none; width: 100%; height: 3; }
@@ -641,11 +1076,19 @@ class GoogleAITUI(App[None]):
         padding: 0;
     }
     #next, #stop { display: none; width: 100%; height: 3; margin-top: 1; }
+    #stop {
+        border: round #f29d49; background: #8c4211; color: #fff8ea; text-style: bold;
+    }
+    #stop:hover, #stop:focus { border: round #ffd089; background: #a85016; color: #ffffff; }
+    #stop:disabled { border: round #557287; background: #10222f; color: #8da3b5; text-style: none; }
     #status_panel {
-        height: 1fr; min-height: 8; border: round #557287;
+        height: 1fr; min-height: 8; border: round #4f6f87;
         background: #10222f; padding: 0 1;
     }
-    #state { color: #f2f9ff; text-style: bold; }
+    #state { color: #f2f9ff; text-style: bold; margin-top: 1; }
+    #state.tone-ok { color: #7ef0b8; }
+    #state.tone-warn { color: #ffd479; }
+    #state.tone-err { color: #ff8e8e; }
     #message { color: #c5ddee; }
     #step_result { color: #8cdfbb; height: auto; }
     #offers_title { display: none; color: #8edff1; text-style: bold; margin-top: 1; }
@@ -680,13 +1123,15 @@ class GoogleAITUI(App[None]):
     Screen.tiny #settings_group .action_row Button { width: 1fr; }
     Screen.compact #status_panel { height: 1fr; min-height: 5; }
     Screen.compact #status_panel .section, Screen.compact #state { margin: 0; }
+    Screen.compact #ultra_warning { padding: 0 1; margin-bottom: 0; }
+    Screen.compact #ultra_method_row { margin-bottom: 0; }
     Screen.compact #progress { border: none; margin: 0; }
     Screen.compact #workflow_actions { margin-top: 0; padding-top: 0; border-top: none; }
     Screen.compact #advanced_label { margin-bottom: 0; }
     Screen.compact #group_tabs Button { height: 2; min-height: 2; }
     Screen.compact #mode_hint { padding: 0; }
     Screen.compact #quickstart { height: 3; }
-    Screen.tiny #ultra_checkout, Screen.tiny #welcome_panel #ultra_scan_stop { width: 17; }
+    Screen.tiny #ultra_checkout, Screen.tiny #welcome_panel #ultra_scan_stop, Screen.tiny #stack_pro_step, Screen.tiny #pro_group #pro_scan_stop { width: 17; }
     Screen.narrow #form_row { layout: vertical; }
     Screen.stacked-header DashboardHeader { layout: vertical; height: 2; align: right top; }
     Screen.stacked-header #dashboard_info { width: 100%; }
@@ -789,11 +1234,13 @@ class GoogleAITUI(App[None]):
                     with Vertical(id="welcome_panel", classes="group_panel"):
                         yield Static("ULTRA", id="welcome")
                         yield Static("Choose a step to manage Ultra on the selected Play account.", id="quick_hint")
-                        yield Button("Legacy steps  +", id="advanced_toggle")
+                        with Horizontal(id="ultra_method_row"):
+                            yield Button("Legacy steps  +", id="advanced_toggle")
+                            yield Button("Upgrade existing Pro", id="upgrade_existing")
                         yield Static("Paid Ultra · Full price may be charged. Refunds are not guaranteed.", id="ultra_warning", markup=False)
                         with Horizontal(id="ultra_direct_row"):
                             yield Select(
-                                [(f"Ultra {label} · {sku}", sku) for sku, label in ULTRA_LABELS.items()],
+                                [(display_plan_name(sku), sku) for sku in ULTRA_LABELS],
                                 value=ULTRA,
                                 allow_blank=False,
                                 id="ultra_product",
@@ -826,6 +1273,7 @@ class GoogleAITUI(App[None]):
                         with Horizontal(id="pro_controls"):
                             yield Static("Scan and review Pro offers", id="stack_pro_label")
                             yield Button("Run this step", id="stack_pro_step", variant="primary")
+                            yield Button("Stop scan", id="pro_scan_stop", variant="warning")
                         yield Static("Pro · Ready", id="stage_pro")
                     with Vertical(id="status_panel"):
                         with Horizontal(id="status_header"):
@@ -929,11 +1377,14 @@ class GoogleAITUI(App[None]):
         self.discover_account_candidates()
 
     def _account_runtime_value(self, command: str, serial: str = "", *, timeout: int = 60,
-                               close_apps: bool = False, scan_owner: bool = False) -> str:
+                               close_apps: bool = False, scan_owner: bool = False,
+                               account: str = "") -> str:
         lookup = self.repo / "scripts" / "runtime-lookup.py"
         args = [sys.executable, str(lookup), command]
         if serial:
             args.extend(["--serial", serial])
+        if account:
+            args.extend(["--account", account])
         if close_apps:
             args.append("--close-apps")
         if scan_owner:
@@ -1013,7 +1464,9 @@ class GoogleAITUI(App[None]):
 
     def _display_account_candidates(self, accounts: list[str], serial: str) -> None:
         identity = mask_email(accounts[0]) if len(accounts) == 1 else f"{len(accounts)} Android accounts"
-        self.query_one("#account", Static).update(f"Account  •  {escape(identity)} · Play unverified")
+        card = self.query_one("#account", Static)
+        card.update(f"Account  •  {escape(identity)} · Play unverified")
+        self._set_tone(card, "warn")
         self._detected_account_device = serial or None
         self._detected_account_hint = identity if serial else None
 
@@ -1060,15 +1513,45 @@ class GoogleAITUI(App[None]):
             return
         if accounts and not (self._selected_account or self._verified_account):
             self._display_account_candidates(accounts, serial)
-        self.push_screen(AccountPicker(options, has_hidden_accounts=len(options) != len(accounts),
-                                       can_remove=can_remove),
-                         lambda choice: self._account_picker_closed(choice, serial))
+        self.push_screen(
+            AccountPicker(
+                options,
+                has_hidden_accounts=len(options) != len(accounts),
+                can_remove=can_remove,
+                can_switch=can_remove,
+                serial=serial,
+                current_account=self._selected_account,
+                verified_account=self._verified_account,
+            ),
+            lambda choice: self._account_picker_closed(choice, serial),
+        )
 
-    def _account_picker_closed(self, choice: str | None, serial: str) -> None:
+    def _account_picker_closed(self, choice: object, serial: str) -> None:
         if choice == AccountPicker.REMOVE:
             self._manage_android_accounts(serial)
-        else:
+        elif isinstance(choice, tuple) and len(choice) == 3 and choice[0] == AccountPicker.SWITCHED:
+            _, account, result = choice
+            self._account_switched_on_device(account, result if isinstance(result, dict) else {}, serial)
+        elif isinstance(choice, str):
             self._account_chosen(choice, serial)
+
+    def _account_switched_on_device(self, account: str, result: dict, serial: str = "") -> None:
+        resolved_serial = str(result.get("serial") or serial or "")
+        self._account_chosen(account, resolved_serial)
+        card = self.query_one("#account", Static)
+        card.update("Account  •  " + escape(mask_email(account)) + " (Play & One switched)")
+        self._set_tone(card, "ok")
+        self._set_status("Play Store & Google One switched")
+        masked = mask_email(account)
+        if result.get("multi_account"):
+            self._set_message(
+                f"Switched Google Play and Google One to {masked}. Run Check Device & Offers or an Ultra step next. "
+                f"If Play Billing stays bound to another installer account, keep one account or reinstall Google One under {masked}."
+            )
+        else:
+            self._set_message(
+                f"Switched Google Play and Google One to {masked}. Run Check Device & Offers or an Ultra step next."
+            )
 
     def _account_chosen(self, account: str | None, serial: str = "") -> None:
         if not account or self.busy or self._diagnosing:
@@ -1077,7 +1560,9 @@ class GoogleAITUI(App[None]):
         self._selected_account_device = serial or None
         self._reset_account_verification()
         self._show_history(account)
-        self.query_one("#account", Static).update("Account  •  " + escape(mask_email(account)) + " (selected)")
+        card = self.query_one("#account", Static)
+        card.update("Account  •  " + escape(mask_email(account)) + " (selected)")
+        self._set_tone(card, "ok")
         self._update_run_mode()
         self._set_status("Account selected — not yet verified")
         if self.windows_mode:
@@ -1230,6 +1715,7 @@ class GoogleAITUI(App[None]):
                 "Offer checks can change Android settings. Use Diagnose Android connection to inspect USB first."
             )
         self.query_one("#debug_log", RichLog).display = self.debug_visible
+        self._sync_debug_title()
         if self.start_sequence or self.show_advanced:
             self._show_group("ultra")
         elif self.initial_tab != "settings":
@@ -1296,13 +1782,17 @@ class GoogleAITUI(App[None]):
             self._connection_generation += 1
         if result.state == "connected":
             label = "Android connected (ADB)" if len(result.devices) == 1 else "Multiple ADB devices"
-            self.query_one("#device", Static).update("Device  •  " + label)
+            card = self.query_one("#device", Static)
+            card.update("Device  •  " + label)
+            self._set_tone(card, "ok" if len(result.devices) == 1 else "warn")
             if changed and previous and previous.state != "connected":
                 self.notify("Android connected. Run Check Device & Offers.")
             if isinstance(self.screen, ConnectionNotice):
                 self.screen.dismiss(None)
         else:
-            self.query_one("#device", Static).update("Device  •  Not connected")
+            card = self.query_one("#device", Static)
+            card.update("Device  •  Not connected")
+            self._set_tone(card, "err")
         # Compare against the device Step 1 actually checked, not the older
         # idle observation. ADB polling alone never enables paid steps.
         checked_device_missing = self._offer_check_ready and (
@@ -1323,7 +1813,9 @@ class GoogleAITUI(App[None]):
             self.query_one("#quickstart", Button).label = "Check Device & Offers"
             self._update_run_mode()
         if self._detected_account_device and self._detected_account_device not in result.devices:
-            self.query_one("#account", Static).update("Account  •  Not checked")
+            card = self.query_one("#account", Static)
+            card.update("Account  •  Not checked")
+            self._set_tone(card, "")
             self._detected_account_device = None
             self._detected_account_hint = None
         if self.startup_probe and changed and not (self._selected_account or self._verified_account):
@@ -1351,6 +1843,10 @@ class GoogleAITUI(App[None]):
             if startup:
                 self._set_message(guidance)
             self.push_screen(ConnectionNotice(title, guidance))
+
+    @on(Button.Pressed, "#upgrade_existing")
+    def upgrade_existing_pressed(self) -> None:
+        self._start_pro_to_ultra_scan()
 
     @on(Button.Pressed, "#advanced_toggle")
     def advanced_pressed(self) -> None:
@@ -1388,6 +1884,7 @@ class GoogleAITUI(App[None]):
             self.query_one("#ultra_checkout", Button).disabled = disabled
             self.query_one("#ultra_product", Select).disabled = disabled
             self.query_one("#advanced_toggle", Button).disabled = disabled
+            self.query_one("#upgrade_existing", Button).disabled = disabled
         if len(self.query("#review_step2")):
             self.query_one("#review_step2", Button).disabled = (
                 self.busy or self._diagnosing or self._accounts_loading
@@ -1473,10 +1970,34 @@ class GoogleAITUI(App[None]):
         activity.update(value)
         activity.display = bool(value)
 
+    @staticmethod
+    def _set_tone(widget, tone: str) -> None:
+        for name in ("ok", "warn", "err"):
+            widget.set_class(tone == name, f"tone-{name}")
+
+    @staticmethod
+    def _status_tone(value: str) -> str:
+        text = value.casefold()
+        if not text:
+            return ""
+        if any(word in text for word in ("failed", "unavailable", "mismatch", "error",
+                                         "not opened", "unknown", "stopped", "missing",
+                                         "different account", "changed", "blocked", "disconnected")):
+            return "err"
+        if any(word in text for word in ("review", "scanning", "reading", "queued",
+                                         "deferred", "cancelled", "cancel", "waiting",
+                                         "not yet verified", "already active", "auto-renew")):
+            return "warn"
+        if any(word in text for word in ("ready", "complete", "opened", "verified",
+                                         "loaded", "connected", "identified")):
+            return "ok"
+        return ""
+
     def _set_status(self, value: str) -> None:
         status = self.query_one("#state", Static)
         status.update(value)
         status.display = bool(value)
+        self._set_tone(status, self._status_tone(value))
 
     def _selected(self) -> int:
         step = int(self.query_one("#step", Select).value)
@@ -1671,7 +2192,7 @@ class GoogleAITUI(App[None]):
         self._started_at = time.monotonic()
         self._last_activity_at = None
         controls = [self.query_one(selector) for selector in (
-            "#stack_pro_step", "#stack_pro_label", "#settings_environment", "#ultra_checkout", "#ultra_product", "#advanced_toggle",
+            "#stack_pro_step", "#stack_pro_label", "#settings_environment", "#ultra_checkout", "#ultra_product", "#advanced_toggle", "#upgrade_existing",
             "#review_step2", "#quickstart", "#choose_account", "#diagnose",
             "#run", "#refresh_offers", "#step", "#next",
         )]
@@ -1774,6 +2295,23 @@ class GoogleAITUI(App[None]):
         self._set_message(guidance)
         self.push_screen(SetupNotice(title, guidance))
 
+    _PRO_PRELAUNCH_ISSUES = frozenset({
+        "adb_missing", "checkout_device_mismatch", "device_missing",
+        "device_mismatch", "device_ambiguous", "app_missing",
+        "account_unavailable", "account_mismatch", "account_unverified",
+        "billing_installer_mismatch", "wrong_account", "ui_capture_failed",
+        "app_not_started", "play_store_not_started",
+    })
+
+    @classmethod
+    def _pro_checkout_not_opened(cls, output: str) -> bool:
+        lines = output.splitlines()
+        if (output == "START_FAILED" or PRO_STACK_CHANGED_MARKER in lines
+                or PRO_STACK_NOT_OPENED_MARKER in lines):
+            return True
+        issue = cli_issue_outcome(lines, 1)
+        return issue is not None and issue.code in cls._PRO_PRELAUNCH_ISSUES
+
     def _run_pro_stack_process(self, serial: str, account: str, approved: list[str] | None = None) -> tuple[bool, str]:
         command = [sys.executable, str(self.repo.resolve() / "pro_trial_stack.py"),
                    "--serial", serial, "--account", account]
@@ -1787,9 +2325,25 @@ class GoogleAITUI(App[None]):
             )
         except subprocess.TimeoutExpired:
             return False, "TIMEOUT"
-        except OSError:
+        except OSError as error:
+            try:
+                self.call_from_thread(self._record_internal_diagnostic, safe_launch_diagnostic(error))
+            except RuntimeError:
+                pass
             return False, "START_FAILED"
-        output = (result.stdout or "").strip()
+        stdout = result.stdout or ""
+        stderr = getattr(result, "stderr", "") or ""
+        if stdout or stderr:
+            try:
+                self.call_from_thread(self._record_ultra_output, stdout, stderr, serial)
+            except RuntimeError:
+                pass
+        output = stdout.strip()
+        if result.returncode != 0 and not output and stderr.strip():
+            output = "\n".join(
+                line for line in stderr.splitlines()
+                if line.strip().startswith(("EPLUS_ISSUE:", "[X] "))
+            )
         return result.returncode == 0, output
 
     @work(thread=True, exclusive=True, group="pro-trial-stack")
@@ -1823,13 +2377,15 @@ class GoogleAITUI(App[None]):
         self._refresh_elapsed()
         self.current_step = previous_step
         self._opening_checkout = None
-        self.busy = False
-        self._sync_stop_button()
         if self._exit_after_step:
+            self.busy = False
+            self._sync_stop_button()
             self.exit()
             return False
         for control, disabled in controls:
             control.disabled = disabled
+        self.busy = False
+        self._sync_stop_button()
         self._set_activity("")
         self.query_one("#live_step").display = False
         return True
@@ -1847,6 +2403,9 @@ class GoogleAITUI(App[None]):
             self._set_pro_state("Failed")
             self._set_status("Pro · Scan failed")
             self._set_message(escape(self._pro_stack_failure(output)))
+            issue = cli_issue_outcome(output.splitlines(), 1)
+            if issue and issue.code == "billing_installer_mismatch":
+                self.push_screen(SetupNotice(issue.title, issue.instruction))
             return
         if not trials:
             self._set_pro_state("Completed")
@@ -1890,9 +2449,9 @@ class GoogleAITUI(App[None]):
                               "yourself. Verify the result in Google Play subscriptions.")
         else:
             self._set_pro_state("Failed")
-            refused = output == "START_FAILED" or PRO_STACK_CHANGED_MARKER in output.splitlines()
+            refused = self._pro_checkout_not_opened(output)
             self._set_status("Pro · Checkout was not opened" if refused else "Pro · Checkout outcome unknown")
-            self._set_message(escape(self._pro_stack_failure(output, launching=True)))
+            self._set_message(escape(self._pro_stack_failure(output, launching=not refused)))
 
     def _set_ultra_state(self, state: str) -> None:
         self.query_one("#stage_ultra_direct", Static).update(f"Ultra · {state}")
@@ -1975,15 +2534,85 @@ class GoogleAITUI(App[None]):
             line = raw.strip()
             if not line:
                 continue
-            if line.startswith("EPLUS_ULTRA_SCAN:"):
-                visible = "Ultra bundle scan completed."
-            elif line == LAUNCHED:
+            if line.startswith(("EPLUS_ULTRA_SCAN:", UPGRADE_SCAN)):
+                visible = "Ultra scan completed."
+            elif line.startswith(PRO_STACK_SCAN_MARKER):
+                visible = "Pro scan completed."
+            elif line in (LAUNCHED, UPGRADE_LAUNCHED):
                 visible = "Ultra checkout launch requested on Android."
-            elif line == CHANGED:
-                visible = "Ultra bundle offers changed since review."
+            elif line == PRO_STACK_LAUNCHED_MARKER:
+                visible = "Pro checkout launch requested on Android."
+            elif line in (CHANGED, UPGRADE_CHANGED):
+                visible = "Ultra offers or subscription changed since review."
+            elif line == PRO_STACK_CHANGED_MARKER:
+                visible = "Pro offers changed since review."
+            elif line == PRO_STACK_NOT_OPENED_MARKER:
+                visible = "Pro checkout was not opened."
             else:
                 visible = redact_diagnostic(readable_issue_line(line), serial, source=raw)
             self._record_internal_diagnostic(visible)
+
+    def _resolve_active_play_profile(self, *, scan_owner: bool = True) -> tuple[str | None, str | None, str | None]:
+        """Look up and validate the active Google Play account and Android serial."""
+        try:
+            raw_profile = self._account_runtime_value(
+                "active-play-profile", self._selected_account_device or "",
+                close_apps=True, scan_owner=scan_owner,
+            )
+        except subprocess.TimeoutExpired:
+            if not self._scan_cancel:
+                self.call_from_thread(self._record_internal_diagnostic,
+                                      "Active Google Play account lookup timed out.")
+                return None, None, "lookup_timeout"
+            raise RuntimeError("profile lookup timeout")
+        except (OSError, RuntimeError, ValueError):
+            if not self._scan_cancel:
+                self.call_from_thread(self._record_internal_diagnostic,
+                                      "Active Google Play account lookup failed.")
+                return None, None, "runtime_lookup_failed"
+            raise RuntimeError("profile lookup failed")
+        if self._scan_cancel:
+            raise RuntimeError("scan stopped")
+        try:
+            profile = json.loads(raw_profile)
+        except ValueError:
+            profile = {}
+        if not isinstance(profile, dict):
+            profile = {}
+        status = profile.get("status")
+        if status != "ready":
+            issue = status if isinstance(status, str) and status else "account_unverified"
+            self.call_from_thread(self._record_internal_diagnostic,
+                                  f"Active Play profile check returned: {issue}")
+            return None, None, issue
+        serial, account = profile.get("serial"), profile.get("account")
+        if (not isinstance(serial, str) or not isinstance(account, str)
+                or not re.fullmatch(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}", account)
+                or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,89}", serial)):
+            return None, None, "account_unverified"
+        account = account.lower()
+        if self._selected_account_device and serial != self._selected_account_device:
+            return None, None, "device_mismatch"
+        if self._selected_account and account != self._selected_account.lower():
+            return None, None, "account_mismatch"
+        return serial, account, None
+
+    def _handle_ultra_profile_issue(self, profile_issue: str) -> None:
+        self._set_ultra_state("Failed")
+        if profile_issue == "device_mismatch":
+            title = "Android device changed"
+            guidance = "Reconnect the selected device before retrying this step. No checkout started."
+        elif profile_issue == "account_mismatch":
+            title = "Google Play is using a different account"
+            guidance = "Switch to the selected profile in Google Play, then retry this step. No checkout started."
+        elif profile_issue == "runtime_lookup_failed":
+            title = "Android device inspection failed"
+            guidance = "Check ADB, the selected emulator and the local Debug log. No checkout started."
+        else:
+            title, guidance = self._profile_failure(profile_issue)
+        self._set_status(title)
+        self._set_message(guidance)
+        self.push_screen(SetupNotice(title, guidance))
 
     @staticmethod
     def _ultra_failure(output: str, *, launching: bool = False) -> tuple[str, str, tuple[str, str] | None]:
@@ -2018,58 +2647,18 @@ class GoogleAITUI(App[None]):
         return ("Ultra · No verified offer",
                 "No checkout opened. Check account, device and availability in Google One.", None)
 
-    @work(thread=True, exclusive=True, group="ultra-bundle-checkout")
-    def run_ultra_checkout(self, serial, account, approved, previous, controls, product) -> None:
+    def _execute_ultra_command(self, script_name: str, extra_args: list[str], *,
+                               scanning: bool, timeout_label: str,
+                               serial: str | None = None, account: str | None = None) -> tuple[bool, str, str | None, str | None, str | None]:
+        """Resolve active Play profile (when scanning) and run an Ultra subprocess."""
         ok, output, profile_issue = False, "", None
-        scanning = approved is None
         try:
             if scanning:
-                try:
-                    raw_profile = self._account_runtime_value(
-                        "active-play-profile", self._selected_account_device or "",
-                        close_apps=True, scan_owner=True)
-                except subprocess.TimeoutExpired:
-                    if not self._scan_cancel:
-                        profile_issue = "lookup_timeout"
-                        self.call_from_thread(self._record_internal_diagnostic,
-                                              "Active Google Play account lookup timed out.")
-                    raise RuntimeError("profile lookup timeout")
-                except (OSError, RuntimeError, ValueError):
-                    if not self._scan_cancel:
-                        profile_issue = "runtime_lookup_failed"
-                        self.call_from_thread(self._record_internal_diagnostic,
-                                              "Active Google Play account lookup failed.")
-                    raise RuntimeError("profile lookup failed")
-                if self._scan_cancel:
-                    raise RuntimeError("scan stopped")
-                try:
-                    profile = json.loads(raw_profile)
-                except ValueError:
-                    profile = {}
-                if not isinstance(profile, dict):
-                    profile = {}
-                status = profile.get("status")
-                if status != "ready":
-                    profile_issue = status if isinstance(status, str) and status else "account_unverified"
-                    self.call_from_thread(self._record_internal_diagnostic,
-                                          f"Active Play profile check returned: {profile_issue}")
-                    raise ValueError("profile not ready")
-                serial, account = profile.get("serial"), profile.get("account")
-                if (not isinstance(serial, str) or not isinstance(account, str)
-                        or not re.fullmatch(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}", account)
-                        or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,89}", serial)):
-                    profile_issue = "account_unverified"
-                    raise ValueError("invalid profile")
-                account = account.lower()
-                if self._selected_account_device and serial != self._selected_account_device:
-                    profile_issue = "device_mismatch"
-                    raise ValueError("device mismatch")
-                if self._selected_account and account != self._selected_account.lower():
-                    profile_issue = "account_mismatch"
-                    raise ValueError("account mismatch")
+                serial, account, profile_issue = self._resolve_active_play_profile(scan_owner=True)
+                if profile_issue is not None:
+                    return False, "", serial, account, profile_issue
             self._last_activity_at = time.monotonic()
-            command = [sys.executable, str(self.repo / "ultra_checkout.py"), "--serial", serial, "--account", account, "--product", product]
-            command += ["--approve", approved] if approved else ["--scan"]
+            command = [sys.executable, str(self.repo / script_name), "--serial", serial, "--account", account, *extra_args]
             try:
                 result = run_child(command, timeout=240, cancellable=scanning,
                                    on_start=self._register_scan_child if scanning else None,
@@ -2090,9 +2679,19 @@ class GoogleAITUI(App[None]):
                     )
         except subprocess.TimeoutExpired:
             output = "TIMEOUT"
-            self.call_from_thread(self._record_internal_diagnostic, "Ultra checkout process timed out.")
+            self.call_from_thread(self._record_internal_diagnostic, f"{timeout_label} timed out.")
         except (OSError, RuntimeError, ValueError, TypeError, AttributeError):
             pass
+        return ok, output, serial, account, profile_issue
+
+    @work(thread=True, exclusive=True, group="ultra-bundle-checkout")
+    def run_ultra_checkout(self, serial, account, approved, previous, controls, product) -> None:
+        scanning = approved is None
+        args = ["--product", product, *(["--approve", approved] if approved else ["--scan"])]
+        ok, output, serial, account, profile_issue = self._execute_ultra_command(
+            "ultra_checkout.py", args, scanning=scanning, timeout_label="Ultra checkout process",
+            serial=serial, account=account,
+        )
         self.call_from_thread(self.ultra_checkout_finished, ok, output, serial, account, approved, previous, controls, product,
                               profile_issue=profile_issue)
 
@@ -2120,21 +2719,7 @@ class GoogleAITUI(App[None]):
                 self._set_message(message)
             return
         if profile_issue is not None:
-            self._set_ultra_state("Failed")
-            if profile_issue == "device_mismatch":
-                title = "Android device changed"
-                guidance = "Reconnect the selected device before retrying this step. No checkout started."
-            elif profile_issue == "account_mismatch":
-                title = "Google Play is using a different account"
-                guidance = "Switch to the selected profile in Google Play, then retry this step. No checkout started."
-            elif profile_issue == "runtime_lookup_failed":
-                title = "Android device inspection failed"
-                guidance = "Check ADB, the selected emulator and the local Debug log. No checkout started."
-            else:
-                title, guidance = self._profile_failure(profile_issue)
-            self._set_status(title)
-            self._set_message(guidance)
-            self.push_screen(SetupNotice(title, guidance))
+            self._handle_ultra_profile_issue(profile_issue)
             return
         rows = parse_scan(output) if ok else None
         if not rows or rows[-1]["product"] != product:
@@ -2157,6 +2742,142 @@ class GoogleAITUI(App[None]):
                 "Open Ultra checkout", "Opening Android checkout (cannot stop mid-launch; Q Quit waits).", ultra=True)
             self.run_ultra_checkout(serial, account, approval_digest(rows), step, locks, product)
         self.push_screen(Approval("Review Ultra checkout (paid)", escape(review_text(rows, mask_email(account)))), confirmed)
+
+    def _start_pro_to_ultra_scan(self) -> None:
+        if self.busy or self._diagnosing or self._accounts_loading:
+            return
+        preferred = self.query_one("#ultra_product", Select).value
+        if preferred not in ULTRA_LABELS:
+            preferred = ULTRA
+        self._set_ultra_state("Scanning")
+        previous, controls = self._lock_pro_controls(
+            "Scan Pro -> Ultra upgrade",
+            "Checking active Play account, existing Pro subscriptions and Ultra quotes. No checkout opened.",
+            ultra=True, scanning=True,
+        )
+        self._begin_scan("Ultra")
+        self.run_ultra_upgrade(None, None, preferred, None, None, previous, controls)
+
+    @work(thread=True, exclusive=True, group="ultra-pro-upgrade")
+    def run_ultra_upgrade(self, serial, account, product, source_product, approved, previous, controls,
+                          replacement_mode: int = CHARGE_FULL_PRICE) -> None:
+        scanning = approved is None
+        args = (
+            [
+                "--product", product,
+                "--source-product", source_product,
+                "--replacement-mode", str(replacement_mode),
+                "--approve", approved,
+            ]
+            if not scanning else ["--scan"]
+        )
+        ok, output, serial, account, profile_issue = self._execute_ultra_command(
+            "ultra_upgrade.py", args, scanning=scanning, timeout_label="Ultra upgrade process",
+            serial=serial, account=account,
+        )
+        self.call_from_thread(
+            self.ultra_upgrade_finished, ok, output, serial, account, product,
+            source_product, approved, previous, controls, profile_issue=profile_issue,
+        )
+
+    def ultra_upgrade_finished(self, ok, output, serial, account, preferred_product,
+                               source_product, approved, previous, controls,
+                               *, profile_issue: str | None = None) -> None:
+        stopped = self._finish_scan() if approved is None else False
+        if not self._end_pro_action(previous, controls):
+            return
+        if stopped:
+            self._scan_stopped("Ultra")
+            return
+        if approved:
+            if ok and UPGRADE_LAUNCHED in output.splitlines():
+                self._set_ultra_state("Completed")
+                self._set_status("Ultra · Upgrade checkout opened")
+                self._set_message(escape(UPGRADE_AFTER_LAUNCH))
+            elif UPGRADE_CHANGED in output.splitlines():
+                self._set_ultra_state("Failed")
+                self._set_status("Ultra · Subscription or price changed")
+                self._set_message("No checkout opened. Scan again and review the updated subscription and Ultra price.")
+            else:
+                self._set_ultra_state("Failed")
+                status, message, _ = self._ultra_failure(output, launching=True)
+                self._set_status(status)
+                self._set_message(message)
+            return
+        if profile_issue is not None:
+            self._handle_ultra_profile_issue(profile_issue)
+            return
+        scan_data = parse_upgrade_scan(output) if ok else None
+        if scan_data is None:
+            self._set_ultra_state("Failed")
+            status, message, notice = self._ultra_failure(output, launching=False)
+            self._set_status(status)
+            self._set_message(message)
+            if notice is not None:
+                self.push_screen(SetupNotice(*notice))
+            return
+
+        sources = scan_data["sources"]
+        eligible = [row for row in sources if row["eligible"]]
+        ultra_offers = scan_data["ultra_offers"]
+        quotes_note = ""
+        if ultra_offers:
+            formatted = ", ".join(
+                f"Ultra {row['label']}: {row['phases'][0]['formatted']}/mo"
+                for row in ultra_offers
+            )
+            quotes_note = f"\n\nObserved Ultra quotes: {formatted}."
+        if not eligible:
+            self._set_ultra_state("Failed")
+            if any(row["reason"] == "already_ultra" for row in sources):
+                title = "Ultra subscription is already active"
+                guidance = "This Google Play account already has an active Ultra subscription." + quotes_note
+            elif any(row["reason"] == "auto_renew_off" for row in sources):
+                title = "Auto-renew is turned off"
+                guidance = ("Google Play cannot prorate-upgrade a Pro subscription when auto-renew is off. "
+                            "Check Google Play subscriptions before retrying.") + quotes_note
+            else:
+                title = "No active Pro subscription found"
+                guidance = ("No active auto-renewing Google One Pro subscription was returned by Google Play "
+                            "for this account.") + quotes_note
+            self._set_status(f"Ultra · {title}")
+            self._set_message(guidance.replace("\n\n", " "))
+            self.push_screen(SetupNotice(title, guidance))
+            return
+        if not ultra_offers:
+            self._set_ultra_state("Failed")
+            title = "No paid monthly Ultra offer"
+            guidance = "Google Play did not return a paid monthly Ultra 20 TB or 30 TB offer on this account."
+            self._set_status(f"Ultra · {title}")
+            self._set_message(guidance)
+            self.push_screen(SetupNotice(title, guidance))
+            return
+
+        self._set_ultra_state("Review")
+        self._set_status("Ultra · Review Pro -> Ultra upgrade")
+        self._set_message("Review your active Pro subscription and Ultra price. Continue opens checkout without tapping Subscribe.")
+
+        def confirmed(selection: tuple[str, str, str, int] | None) -> None:
+            if not selection or self.busy or self._exit_after_step:
+                self._set_ultra_state("Ready")
+                self._set_status("Ultra · Upgrade cancelled")
+                self._set_message("Review cancelled. No checkout opened.")
+                return
+            chosen_source, chosen_target, digest, mode = selection
+            step, locks = self._lock_pro_controls(
+                "Open Ultra upgrade",
+                "Opening Android upgrade checkout (cannot stop mid-launch; Q Quit waits).",
+                ultra=True,
+            )
+            self.run_ultra_upgrade(
+                serial, account, chosen_target, chosen_source, digest, step, locks,
+                replacement_mode=mode,
+            )
+
+        self.push_screen(
+            ProToUltraReview(scan_data, mask_email(account), preferred_product=preferred_product),
+            confirmed,
+        )
 
     @on(Button.Pressed, "#quickstart")
     def quickstart_pressed(self) -> None:
@@ -2264,6 +2985,7 @@ class GoogleAITUI(App[None]):
     @on(Button.Pressed, "#stop")
     @on(Button.Pressed, "#ultra_stop")
     @on(Button.Pressed, "#ultra_scan_stop")
+    @on(Button.Pressed, "#pro_scan_stop")
     def stop_pressed(self) -> None:
         if not self.busy:
             return
@@ -2279,38 +3001,52 @@ class GoogleAITUI(App[None]):
         ultra = self.query_one("#ultra_stop", Button)
         ultra_scan = self.query_one("#ultra_scan_stop", Button)
         ultra_checkout = self.query_one("#ultra_checkout", Button)
+        pro_scan = self.query_one("#pro_scan_stop", Button)
         pro_step = self.query_one("#stack_pro_step", Button)
         active = self.busy and self.current_step is not None and self.current_step >= 2
         ultra_scan_active = self.busy and self._scan_kind == "Ultra"
+        pro_scan_active = self.busy and self._scan_kind == "Pro"
         opening = self.busy and self.current_step is None and self._scan_kind is None
         opening_ultra = opening and self._opening_checkout == "Ultra"
         opening_pro = opening and self._opening_checkout == "Pro"
         ultra.display = active
         ultra.disabled = stop.disabled
         ultra.label = stop.label
-        ultra_scan.display = ultra_scan_active
-        ultra_scan.disabled = stop.disabled
-        ultra_scan.label = "Stopping..." if self._scan_cancel else "Stop scan"
+        stop_label = "Stopping..." if self._scan_cancel else "Stop scan"
+        for scan_button, start_button, scan_active, is_opening in (
+            (ultra_scan, ultra_checkout, ultra_scan_active, opening_ultra),
+            (pro_scan, pro_step, pro_scan_active, opening_pro),
+        ):
+            scan_button.display = scan_active
+            scan_button.disabled = stop.disabled
+            scan_button.label = stop_label
+            start_button.display = not scan_active
+            start_button.label = "Opening..." if is_opening else "Run this step"
         self.query_one("#footer_run", Button).display = not self.busy
         self.query_one("#run", Button).display = not active
-        ultra_checkout.display = not ultra_scan_active
-        ultra_checkout.label = "Opening..." if opening_ultra else "Run this step"
-        pro_step.label = "Opening..." if opening_pro else "Run this step"
         self.query_one("#run_row").set_class(active, "stopping")
         self.screen.set_class(active, "ultra-running")
         welcome_open = self.query_one("#welcome_panel").display
+        pro_open = self.query_one("#pro_group").display
         ultra_visible = active and welcome_open and self.advanced_visible
         ultra_scan_visible = ultra_scan_active and welcome_open and not self.advanced_visible
+        pro_scan_visible = pro_scan_active and pro_open
         stop.display = self.busy and (
             (self.current_step is not None and not ultra_visible)
-            or (self._scan_kind is not None and not ultra_scan_visible)
+            or (self._scan_kind is not None and not ultra_scan_visible and not pro_scan_visible)
         )
         if self.is_mounted:
             focused = self.focused
-            if ultra_scan_visible and focused is ultra_checkout:
-                ultra_scan.focus()
-            elif not ultra_scan_active and focused is ultra_scan and welcome_open and not self.advanced_visible and not ultra_checkout.disabled:
-                ultra_checkout.focus()
+            for scan_button, start_button, scan_active, scan_visible, tab_ready in (
+                (ultra_scan, ultra_checkout, ultra_scan_active, ultra_scan_visible, welcome_open and not self.advanced_visible),
+                (pro_scan, pro_step, pro_scan_active, pro_scan_visible, pro_open),
+            ):
+                if scan_visible and focused is start_button:
+                    scan_button.focus()
+                    break
+                if not scan_active and focused is scan_button and tab_ready and not start_button.disabled:
+                    start_button.focus()
+                    break
 
     def _queue_checkout_stop(self) -> None:
         self._stop_after_step = True
@@ -2372,6 +3108,16 @@ class GoogleAITUI(App[None]):
             except (OSError, ValueError):
                 self._set_message("Could not continue the Android prompt. See Debug.")
 
+    def _sync_debug_title(self) -> None:
+        if not self.is_running or not self.screen_stack:
+            return
+        logs = self.query("#debug_log")
+        buttons = self.query("#debug")
+        if logs:
+            logs.first().border_title = "Technical log" if self._last_output else "Technical log (no output yet)"
+        if buttons:
+            buttons.first().set_class(self.debug_visible, "active")
+
     @on(Button.Pressed, "#debug")
     def debug_pressed(self) -> None:
         self.action_toggle_debug()
@@ -2380,6 +3126,7 @@ class GoogleAITUI(App[None]):
         self.debug_visible = not self.debug_visible
         log = self.query_one("#debug_log", RichLog)
         log.display = self.debug_visible
+        self._sync_debug_title()
         if self.debug_visible:
             # Rebuild from the bounded current-run buffer: lines received while
             # details were hidden must not disappear or be duplicated.
@@ -2481,6 +3228,7 @@ class GoogleAITUI(App[None]):
         self._last_output.clear()
         self._run_output.clear()
         self.query_one("#debug_log", RichLog).clear()
+        self._sync_debug_title()
         self.query_one("#offer_view", RichLog).clear()
         self.query_one("#offer_view", RichLog).display = False
         self.query_one("#offers_title", Static).display = False
@@ -2673,6 +3421,7 @@ class GoogleAITUI(App[None]):
     def _record_internal_diagnostic(self, diagnostic: str) -> None:
         # Do not add to _run_output: protocol parsing only accepts child output.
         self._last_output.append(diagnostic)
+        self._sync_debug_title()
         if self.debug_visible:
             self.query_one("#debug_log", RichLog).write(diagnostic, scroll_end=True)
 
@@ -2714,6 +3463,7 @@ class GoogleAITUI(App[None]):
         # EPLUS_ISSUE codes in the visible RichLog, even when Debug is open.
         visible_line = redact_diagnostic(readable_issue_line(line), self._checked_device, source=line)
         self._last_output.append(visible_line)
+        self._sync_debug_title()
         self._run_output.append(line)
         self._last_activity_at = time.monotonic()
         lower = line.lower()
@@ -2742,11 +3492,17 @@ class GoogleAITUI(App[None]):
             self._set_message("Complete the requested action on Android, then click Completed.")
         if self.linux_mode:
             if line == "Android device connected.":
-                self.query_one("#device", Static).update("Device  •  ADB Connected")
+                card = self.query_one("#device", Static)
+                card.update("Device  •  ADB Connected")
+                self._set_tone(card, "ok")
             elif line == "Google Play account verified.":
-                self.query_one("#account", Static).update("Account  •  Verified by offer check")
+                card = self.query_one("#account", Static)
+                card.update("Account  •  Verified by offer check")
+                self._set_tone(card, "ok")
             elif line == "Google Play account could not be verified.":
-                self.query_one("#account", Static).update("Account  •  Unverified")
+                card = self.query_one("#account", Static)
+                card.update("Account  •  Unverified")
+                self._set_tone(card, "warn")
             # The Linux stage adapter emits only categorized progress, not
             # raw device/account identities or untrusted Android output.
             return
@@ -2763,6 +3519,7 @@ class GoogleAITUI(App[None]):
             card = self.query_one("#device", Static)
             card.update("Device  •  Android connected (ADB)")
             card.tooltip = "Android connected (ADB)"
+            self._set_tone(card, "ok")
         android = re.fullmatch(
             r"\s*Android\s+([A-Za-z0-9._-]{1,16}) \(SDK ([0-9]{1,4})\), ABI ([A-Za-z0-9_-]{1,24})\s*",
             line,
@@ -2773,6 +3530,7 @@ class GoogleAITUI(App[None]):
             card = self.query_one("#device", Static)
             card.update(details)
             card.tooltip = details
+            self._set_tone(card, "ok")
         # Trust only the structured PowerShell "Account <email>" status line,
         # not arbitrary log messages containing an email address.
         account = re.match(
@@ -2784,9 +3542,9 @@ class GoogleAITUI(App[None]):
             if self._checked_device:
                 self._detected_account_device = self._checked_device
                 self._detected_account_hint = mask_email(self._verified_account)
-            self.query_one("#account", Static).update(
-                "Account  •  " + escape(mask_email(self._verified_account))
-            )
+            card = self.query_one("#account", Static)
+            card.update("Account  •  " + escape(mask_email(self._verified_account)))
+            self._set_tone(card, "ok")
 
     def _finished(self, step: int, outcome: Outcome, report: dict | None) -> None:
         catalog_only = step == 1 and (report or {}).get("account_binding_verified") is False

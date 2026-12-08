@@ -565,6 +565,9 @@ def accounts_on_device() -> list:
     return out.splitlines()
 
 
+_EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
+
+
 def available_google_accounts() -> list[str]:
     """Read candidate accounts from Android. NOT proof of the active Play payer.
 
@@ -575,8 +578,7 @@ def available_google_accounts() -> list[str]:
     for line in accounts_on_device():
         if "type=com.google" not in line:
             continue
-        for email in re.findall(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}",
-                                line, flags=re.I):
+        for email in _EMAIL_RE.findall(line):
             if len(email) <= 254:
                 found.add(email.lower())
     return sorted(found)
@@ -589,9 +591,342 @@ ACCOUNT_SETTINGS_LABELS = (
     "T\u00e0i kho\u1ea3n v\u00e0 ch\u1ebf \u0111\u1ed9 c\u00e0i \u0111\u1eb7t",
 )
 
+EXPAND_ACCOUNT_LIST_LABELS = (
+    "expand account list",
+    "account list collapsed",
+    "m\u1edf r\u1ed9ng danh s\u00e1ch",
+    "\u5c55\u5f00\u5e10\u53f7",
+    "\u5c55\u5f00\u8d26\u53f7",
+    "\u0440\u0430\u0437\u0432\u0435\u0440\u043d\u0443\u0442\u044c \u0441\u043f\u0438\u0441\u043e\u043a",
+)
+
+COLLAPSED_STOP_LABELS = (
+    "collapse account list",
+    "account list expanded",
+    "thu g\u1ecdn danh s\u00e1ch",
+    "\u6536\u8d77",
+)
+
+_ACTIVE_ACCOUNT_PREFIX_RE = re.compile(
+    r"^(?:(?:Google Account|T\u00e0i kho\u1ea3n Google|Google \u5e10\u53f7|Google \u8d26\u53f7)\s*[:\uff1a]|Signed in as\s+|\u0110\u00e3 \u0111\u0103ng nh\u1eadp b\u1eb1ng\s+)",
+    re.I,
+)
+
 
 def is_account_settings(description: str) -> bool:
     return any(label.casefold() in description.casefold() for label in ACCOUNT_SETTINGS_LABELS)
+
+
+def _emails_in_text(value: str) -> set[str]:
+    return {m.lower() for m in _EMAIL_RE.findall(value or "")}
+
+
+def _rich_nodes(xml: str) -> list[dict]:
+    """Parse UI hierarchy attributes including resource-id and bounds."""
+    items = []
+    try:
+        root = ElementTree.fromstring(xml)
+    except ElementTree.ParseError:
+        return items
+    for elem in root.iter("node"):
+        bounds = elem.attrib.get("bounds", "")
+        coords = re.findall(r"\d+", bounds)
+        if len(coords) != 4:
+            continue
+        x1, y1, x2, y2 = (int(v) for v in coords)
+        items.append({
+            "pkg": elem.attrib.get("package", "") or "",
+            "text": (elem.attrib.get("text") or "").strip(),
+            "desc": (elem.attrib.get("content-desc") or "").strip(),
+            "rid": (elem.attrib.get("resource-id") or "").strip(),
+            "cls": (elem.attrib.get("class") or "").strip(),
+            "clickable": elem.attrib.get("clickable") == "true",
+            "bounds": (x1, y1, x2, y2),
+            "x": (x1 + x2) // 2,
+            "y": (y1 + y2) // 2,
+        })
+    return items
+
+
+def _launch_package_ui(package: str, *, check_installed: bool = True) -> bool:
+    """Bring an Android package's launcher activity to foreground and wait for UI."""
+    if check_installed and not any(
+        line.startswith("package:") for line in sh("shell", f"pm path {package}", timeout=15).splitlines()
+    ):
+        return False
+    launcher = ""
+    try:
+        launcher = sh(
+            "shell", "cmd package resolve-activity --brief -a android.intent.action.MAIN "
+            f"-c android.intent.category.LAUNCHER -p {package}", timeout=15)
+    except (subprocess.TimeoutExpired, RuntimeError):
+        launcher = ""
+    component = re.search(rf"^{re.escape(package)}/[A-Za-z0-9_.$]+\s*$", launcher, re.MULTILINE)
+    if component:
+        target = component.group().strip()
+        sh("shell", f"am start -n {shlex.quote(target)}", timeout=25)
+    elif package == VENDING:
+        sh("shell", f"am start -n {shlex.quote(f'{VENDING}/com.google.android.finsky.activities.MainActivity')}",
+           timeout=25)
+    else:
+        sh("shell", f"monkey -p {package} -c android.intent.category.LAUNCHER 1", timeout=25)
+    time.sleep(3)
+    return True
+
+
+def _find_avatar_node(items: list[dict]) -> dict | None:
+    for strict in (True, False):
+        for item in items:
+            rid = item["rid"]
+            desc = item["desc"]
+            is_disc = rid.endswith(":id/selected_account_disc")
+            is_settings = is_account_settings(desc)
+            if strict:
+                if is_disc or (is_settings and item["clickable"]):
+                    return item
+            elif is_disc or is_settings or rid.endswith(":id/og_selected_account_disc_apd"):
+                return item
+    return None
+
+
+def _active_email_from_home(items: list[dict]) -> str | None:
+    avatar = _find_avatar_node(items)
+    if not avatar:
+        return None
+    emails = _emails_in_text(avatar["desc"])
+    if len(emails) == 1:
+        return next(iter(emails))
+    return None
+
+
+def _popup_header_bounds(items: list[dict]) -> list[tuple[int, int, int, int]]:
+    boxes = []
+    for item in items:
+        rid = item["rid"]
+        desc_cf = item["desc"].casefold()
+        if (
+            rid.endswith((
+                ":id/og_compact_header",
+                ":id/og_bento_account_management_header_container",
+                ":id/og_compact_header_secondary_text",
+            ))
+            or _ACTIVE_ACCOUNT_PREFIX_RE.match(item["desc"])
+            or any(lbl in desc_cf for lbl in (*EXPAND_ACCOUNT_LIST_LABELS, *COLLAPSED_STOP_LABELS))
+        ):
+            boxes.append(item["bounds"])
+    return boxes
+
+
+def _in_any_box(item: dict, boxes: list[tuple[int, int, int, int]]) -> bool:
+    x, y = item["x"], item["y"]
+    return any(x1 <= x <= x2 and y1 <= y <= y2 for x1, y1, x2, y2 in boxes)
+
+
+def _popup_header_active_email(items: list[dict]) -> str | None:
+    for item in items:
+        if item["rid"].endswith(":id/og_compact_header_secondary_text"):
+            emails = _emails_in_text(item["text"])
+            if len(emails) == 1:
+                return next(iter(emails))
+        if _ACTIVE_ACCOUNT_PREFIX_RE.match(item["desc"]):
+            emails = _emails_in_text(item["desc"])
+            if len(emails) == 1:
+                return next(iter(emails))
+    boxes = _popup_header_bounds(items)
+    if boxes:
+        emails: set[str] = set()
+        for item in items:
+            if _in_any_box(item, boxes):
+                emails.update(_emails_in_text(item["text"]))
+        if len(emails) == 1:
+            return next(iter(emails))
+    return None
+
+
+def _is_account_popup_open(items: list[dict]) -> bool:
+    if _find_expand_node(items) is not None:
+        return True
+    for item in items:
+        if item["rid"].endswith((
+            ":id/og_bento_menu_content_container",
+            ":id/og_compact_header",
+            ":id/og_compact_header_secondary_text",
+            ":id/og_secondary_account_information",
+            ":id/og_bento_available_account_root",
+            ":id/og_bento_toolbar_close_button",
+        )):
+            return True
+        combined = f"{item['text']} {item['desc']}".casefold()
+        if any(marker in combined for marker in (
+            "manage your google account",
+            "add another account",
+            "manage accounts on this device",
+            "collapse account list",
+            "expand account list",
+        )):
+            return True
+    return False
+
+
+def _find_expand_node(items: list[dict]) -> dict | None:
+    for item in items:
+        desc_cf = item["desc"].casefold()
+        if any(stop in desc_cf for stop in COLLAPSED_STOP_LABELS):
+            continue
+        if any(lbl in desc_cf for lbl in EXPAND_ACCOUNT_LIST_LABELS):
+            return item
+        if item["rid"].endswith(":id/og_collapsed_chevron"):
+            return item
+    return None
+
+
+def _swipe_account_menu(items: list[dict]) -> None:
+    x1, y1, x2, y2 = items[0]["bounds"] if items else (0, 0, 1080, 1920)
+    cx = (x1 + x2) // 2
+    sy = y1 + int((y2 - y1) * 0.68)
+    ey = y1 + int((y2 - y1) * 0.34)
+    sh("shell", f"input swipe {cx} {sy} {cx} {ey} 300", timeout=10)
+
+
+def _switch_profile_in_app(package: str, target_email: str) -> str:
+    """Switch active profile in Google Play or Google One via Android UI."""
+    if not any(line.startswith("package:") for line in sh("shell", f"pm path {package}", timeout=15).splitlines()):
+        return "app_missing"
+    sh("shell", f"am force-stop {package}", timeout=15)
+    if not _launch_package_ui(package):
+        return "app_missing"
+    xml = ""
+    for attempt in range(4):
+        try:
+            xml = ui_xml()
+        except UICaptureError:
+            if attempt < 3:
+                time.sleep(2)
+                continue
+            raise
+        items = _rich_nodes(xml)
+        if f'package="{package}"' in xml and _find_avatar_node(items):
+            # Play Store sometimes renders the avatar button before attaching the signed-in email desc.
+            if _active_email_from_home(items) is not None or attempt >= 1:
+                break
+        if attempt < 3:
+            time.sleep(2)
+    if f'package="{package}"' not in xml:
+        return "launch_failed"
+    items = _rich_nodes(xml)
+    avatar = _find_avatar_node(items)
+    if not avatar:
+        return "avatar_not_found"
+    if _active_email_from_home(items) == target_email:
+        return "already_active"
+
+    tap(avatar["x"], avatar["y"])
+    time.sleep(2.5)
+    tapped = False
+    for step_idx in range(6):
+        popup_xml = ui_xml()
+        popup_items = _rich_nodes(popup_xml)
+        if not _is_account_popup_open(popup_items):
+            if step_idx == 0:
+                refreshed = _find_avatar_node(popup_items) or avatar
+                tap(refreshed["x"], refreshed["y"])
+                time.sleep(2.5)
+                continue
+            return "target_not_found"
+        if _popup_header_active_email(popup_items) == target_email:
+            sh("shell", "input keyevent 4", timeout=8)
+            time.sleep(1)
+            return "already_active"
+        header_boxes = _popup_header_bounds(popup_items)
+        match_node = next(
+            (
+                item for item in popup_items
+                if item["text"].casefold() == target_email
+                and not item["rid"].endswith(":id/og_compact_header_secondary_text")
+                and not _in_any_box(item, header_boxes)
+            ),
+            None,
+        )
+        if match_node:
+            tap(match_node["x"], match_node["y"])
+            tapped = True
+            time.sleep(2.5)
+            break
+        expand_node = _find_expand_node(popup_items)
+        if expand_node:
+            tap(expand_node["x"], expand_node["y"])
+            time.sleep(2)
+            continue
+        _swipe_account_menu(popup_items)
+        time.sleep(1.5)
+    if not tapped:
+        sh("shell", "input keyevent 4", timeout=8)
+        return "target_not_found"
+
+    for attempt in range(3):
+        after_items = _rich_nodes(ui_xml())
+        if not _is_account_popup_open(after_items) and _active_email_from_home(after_items) == target_email:
+            return "switched"
+        if attempt < 2:
+            time.sleep(1.5)
+    return "switch_unverified"
+
+
+def switch_play_and_google_one(target_email: str) -> dict:
+    """Switch active account UI in Google Play and Google One, then verify Play."""
+    target = (target_email or "").strip().lower()
+    if not _EMAIL_RE.fullmatch(target) or len(target) > 254:
+        return {"status": "invalid_account"}
+    multi_account = len(available_google_accounts()) > 1
+
+    # Close Google One first so Play Store UI dumps stay stable.
+    sh("shell", f"am force-stop {PKG}", timeout=15)
+    play_result = _switch_profile_in_app(VENDING, target)
+    if play_result not in ("already_active", "switched"):
+        return {
+            "status": f"play_{play_result}",
+            "play": play_result,
+            "google_one": "skipped",
+            "multi_account": multi_account,
+        }
+
+    g1_result = _switch_profile_in_app(PKG, target)
+    # Give Google One a moment to persist AccountData.pb, then close it so
+    # Play Store UI verification is never blocked by Google One foreground.
+    if g1_result in ("already_active", "switched"):
+        time.sleep(0.8)
+    sh("shell", f"am force-stop {PKG}", timeout=15)
+
+    if g1_result == "app_missing":
+        return {
+            "status": "google_one_missing",
+            "play": play_result,
+            "google_one": g1_result,
+            "multi_account": multi_account,
+        }
+    if g1_result not in ("already_active", "switched"):
+        return {
+            "status": f"google_one_{g1_result}",
+            "play": play_result,
+            "google_one": g1_result,
+            "multi_account": multi_account,
+        }
+
+    verified = current_play_account(restart=True)
+    if verified != target:
+        return {
+            "status": "play_switch_unverified",
+            "play": "switch_unverified",
+            "google_one": g1_result,
+            "multi_account": multi_account,
+        }
+    return {
+        "status": "ready",
+        "account": target,
+        "play": play_result,
+        "google_one": g1_result,
+        "multi_account": multi_account,
+    }
 
 
 def current_play_account(*, restart: bool = False) -> str:
@@ -610,13 +945,7 @@ def current_play_account(*, restart: bool = False) -> str:
         xml = ui_xml()
     if f'package="{VENDING}"' not in xml:
         note("Opening Play Store to verify the account (Google One may be foreground)...")
-        launcher = sh(
-            "shell", "cmd package resolve-activity --brief -a android.intent.action.MAIN "
-            f"-c android.intent.category.LAUNCHER -p {VENDING}", timeout=8)
-        component = re.search(rf"^{re.escape(VENDING)}/[A-Za-z0-9_.$]+\s*$", launcher, re.MULTILINE)
-        target = component.group().strip() if component else f"{VENDING}/com.google.android.finsky.activities.MainActivity"
-        sh("shell", f"am start -n {shlex.quote(target)}", timeout=25)
-        time.sleep(3)
+        _launch_package_ui(VENDING, check_installed=False)
         xml = ui_xml()
     if f'package="{VENDING}"' not in xml:
         warn("Cannot inspect Play Store UI. Open Play Store, tap the profile icon, and retry.")
@@ -628,9 +957,8 @@ def current_play_account(*, restart: bool = False) -> str:
     for n in profile_nodes:
         # Preserve the localized account button labels and accept the new
         # explicit English prefix, never an arbitrary email elsewhere.
-        if re.match(r"^(?:(?:Google Account|T\u00e0i kho\u1ea3n Google|Google \u5e10\u53f7|Google \u8d26\u53f7)\s*[:\uff1a]|Signed in as\s+)", n["desc"], re.I):
-            active.update(value.lower() for value in re.findall(
-                r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", n["desc"]))
+        if _ACTIVE_ACCOUNT_PREFIX_RE.match(n["desc"]):
+            active.update(_emails_in_text(n["desc"]))
     if len(active) == 1:
         return next(iter(active))
     if len(active) > 1:
@@ -986,6 +1314,9 @@ def process(email, password="", totp_secret="", add=False, card=None,
     if email.lower() != "current@device" and (not cur or cur.lower() != email.lower()):
         rec["status"] = "wrong_account" if cur else "account_unverified"
         return rec
+    from device_diagnostics import billing_installer_account_mismatch, mark_billing_check
+
+    billing_marker = mark_billing_check(ADB, SERIAL) if (cur and ADB and SERIAL) else ""
     pid = launch_app()
     if not pid:
         warn("Google One did not start during the offer check; restarting it once.")
@@ -994,6 +1325,13 @@ def process(email, password="", totp_secret="", add=False, card=None,
         rec["status"] = "app_not_started"
         return rec
     fr = query_offers_with_recovery(pid, plan=plan, activity_method=activity_method)
+    if cur and billing_installer_account_mismatch(ADB, SERIAL, cur, billing_marker):
+        rec["status"] = "billing_installer_mismatch"
+        rec["offers"] = []
+        rec["query_complete"] = False
+        rec["error"] = "Play Store Billing for Google One is bound to another Google account from app installer data."
+        warn(rec["error"])
+        return rec
     rec.update(fr)
     rec["status"] = "listed" if fr["query_complete"] else "offer_query_failed"
     if not fr["query_complete"]:

@@ -125,6 +125,28 @@ class RunTests(unittest.TestCase):
         trials = parse_pro_stack_scan(text)
         self.assertEqual(["g1.play.2tb.ai", "g1.2tb.ai.6months_eft"], [t["product"] for t in trials])
 
+    def test_scan_marks_active_play_purchases_and_filters_them_by_default(self):
+        class BridgeWithActive(FakeBridge):
+            def query_purchases(self):
+                return [
+                    {"products": ["g1.play.2tb.ai"], "purchaseState": 1, "purchaseToken": "SECRET_PURCHASE"},
+                    {"products": ["g1.2tb.ai.6months_eft"], "purchaseState": 0, "purchaseToken": "PENDING"},
+                ]
+
+        bridge = BridgeWithActive(self.ROWS)
+        code, text, _ = run_stack(bridge)
+        self.assertEqual(0, code)
+        self.assertNotIn("SECRET_PURCHASE", text)
+        trials = parse_pro_stack_scan(text)
+        self.assertTrue(trials[0].get("active"))
+        self.assertNotIn("active", trials[1])
+        self.assertEqual(["g1.2tb.ai.6months_eft"],
+                         [t["product"] for t in filter_pro_offer_review(trials, "all")])
+        self.assertEqual(["g1.2tb.ai.6months_eft"],
+                         [t["product"] for t in filter_pro_offer_review(trials, "exclude15")])
+        self.assertEqual(["g1.play.2tb.ai", "g1.2tb.ai.6months_eft"],
+                         [t["product"] for t in filter_pro_offer_review(trials, "custom", [0, 1])])
+
     def test_incomplete_scan_distinguishes_observed_rows_from_empty(self):
         for rows in ([], self.ROWS):
             with self.subTest(rows=bool(rows)):
@@ -217,6 +239,23 @@ class RunTests(unittest.TestCase):
         with patch("multiline_ultra.FridaBridge") as bridge:
             stack._open_bridge(SERIAL, ACCOUNT)
         bridge.assert_called_once_with(expected_account=ACCOUNT, expected_device=SERIAL)
+
+    def test_prelaunch_error_marks_not_opened_while_launch_exception_does_not(self):
+        class PrelaunchBoom(FakeBridge):
+            def query(self, products):
+                raise RuntimeError("boom before launch")
+
+        code, text, _ = run_stack(PrelaunchBoom([]), launch=True, approved={"g1.play.2tb.ai"})
+        self.assertEqual(1, code)
+        self.assertIn(stack.NOT_OPENED_MARKER, text)
+
+        class LaunchBoom(FakeBridge):
+            def launch(self, message):
+                raise RuntimeError("boom during launch")
+
+        code, text, _ = run_stack(LaunchBoom(self.ROWS), launch=True, approved={"g1.play.2tb.ai"})
+        self.assertEqual(1, code)
+        self.assertNotIn(stack.NOT_OPENED_MARKER, text)
 
 
 class CloseBlockingAppsTests(unittest.TestCase):
@@ -450,7 +489,7 @@ class StackDashboardTests(unittest.IsolatedAsyncioTestCase):
                     choices.deselect(1)
                     await pilot.pause()
                     self.assertIn("1 observed offer(s) shown.", str(app.screen.query_one("#pro_review_count", Static).render()))
-                    self.assertNotIn("6months", str(app.screen.query_one("#pro_review_rows", Static).render()))
+                    self.assertNotIn("6 months", str(app.screen.query_one("#pro_review_rows", Static).render()))
                     choices.deselect(0)
                     await pilot.pause()
                     self.assertIn("No offers selected.", str(app.screen.query_one("#pro_review_rows", Static).render()))
@@ -495,6 +534,101 @@ class StackDashboardTests(unittest.IsolatedAsyncioTestCase):
                     mode.value = "all"
                     await pilot.pause()
                     self.assertIn("Community reports", str(warning.render()))
+
+    async def test_active_play_offers_are_skipped_by_default_and_bulk_buttons_work(self):
+        from textual.widgets import Select, SelectionList
+        with tempfile.TemporaryDirectory() as directory:
+            app = self.make_app(directory)
+            with patch.object(app, "_poll_connection"):
+                async with app.run_test(size=(110, 35)) as pilot:
+                    app.push_screen(ProOfferReview([
+                        {"product": "g1.play.2tb.ai", "label": "3 months", "active": True},
+                        {"product": "g1.2tb.ai.6months_eft", "label": "6 months"},
+                    ]))
+                    await pilot.pause()
+                    self.assertIn("1 observed offer(s) shown. (1 active in Play skipped)",
+                                  str(app.screen.query_one("#pro_review_count", Static).render()))
+                    table_text = str(app.screen.query_one("#pro_review_rows", Static).render())
+                    self.assertIn("Plan", table_text)
+                    self.assertIn("Google AI Pro", table_text)
+                    self.assertIn("6 months", table_text)
+                    self.assertNotIn("g1.2tb.ai.6months_eft", table_text)
+                    self.assertFalse(app.screen.query_one("#pro_review_bulk").display)
+                    mode = app.screen.query_one("#pro_review_mode", Select)
+                    mode.value = "custom"
+                    await pilot.pause()
+                    self.assertTrue(app.screen.query_one("#pro_review_bulk").display)
+                    choices = app.screen.query_one("#pro_review_custom", SelectionList)
+                    self.assertEqual([1], choices.selected)
+                    self.assertIn("1 of 2 selected",
+                                  str(app.screen.query_one("#pro_review_count", Static).render()))
+                    await press(app, pilot, "#pro_review_clear")
+                    self.assertEqual([], choices.selected)
+                    self.assertTrue(app.screen.query_one("#pro_review_continue", Button).disabled)
+                    self.assertIn("0 of 2 selected",
+                                  str(app.screen.query_one("#pro_review_count", Static).render()))
+                    await press(app, pilot, "#pro_review_select_all")
+                    self.assertEqual([0, 1], choices.selected)
+                    self.assertFalse(app.screen.query_one("#pro_review_continue", Button).disabled)
+
+    async def test_offer_table_fits_compact_and_standard_widths_without_wrapping(self):
+        rows = [
+            {"product": f"g1.2tb.ai.{i}months_eft", "label": f"{i} months", "offer": f"eft-{i}months"}
+            for i in range(2, 10)
+        ] + [
+            {"product": "g1.gemini.2tb.12months_eft", "label": "12 months (1 year)", "offer": "eft-12months"},
+            {"product": "g1.2tb.ai.15months_eft", "label": "15 months", "offer": "eft-15months"},
+        ]
+        for size in ((90, 20), (110, 35)):
+            with tempfile.TemporaryDirectory() as directory:
+                app = self.make_app(directory)
+                with patch.object(app, "_poll_connection"):
+                    async with app.run_test(size=size) as pilot:
+                        app.push_screen(ProOfferReview(rows, partial=True))
+                        await pilot.pause()
+                        rows_widget = app.screen.query_one("#pro_review_rows", Static)
+                        table_text = str(rows_widget.render())
+                        lines = table_text.splitlines()
+                        self.assertGreater(len(lines), 4)
+                        self.assertLessEqual(max(len(line) for line in lines), rows_widget.region.size.width)
+                        self.assertEqual(len(lines), rows_widget.region.size.height)
+                        self.assertIn("Google AI Pro", table_text)
+                        self.assertNotIn("g1.gemini.2tb.12months_eft", table_text)
+                        self.assertIn("12 months (1 year)", table_text)
+                        self.assertIn("15m warn", table_text)
+                        if size == (90, 20):
+                            self.assertGreaterEqual(app.screen.query_one("#pro_review_scroll").region.size.height, 5)
+
+    async def test_duplicate_plan_labels_keep_sku_identity_across_filters(self):
+        from sku_catalog import CATALOG
+        from textual.widgets import Select, SelectionList
+        first, second = CATALOG.pro_trial_products[:2]
+        rows = [
+            {"product": first, "label": "12 months", "offer": "fixture-a"},
+            {"product": second, "label": "12 months", "offer": "fixture-b"},
+        ]
+        for size in ((90, 20), (110, 35)):
+            with self.subTest(size=size), tempfile.TemporaryDirectory() as directory:
+                app = self.make_app(directory)
+                selected = []
+                with patch.object(app, "_poll_connection"):
+                    async with app.run_test(size=size) as pilot:
+                        screen = ProOfferReview(rows)
+                        app.push_screen(screen, selected.append)
+                        await pilot.pause()
+                        table = str(screen.query_one("#pro_review_rows", Static).render())
+                        self.assertIn(first, table)
+                        self.assertIn(second, table)
+                        screen.query_one("#pro_review_mode", Select).value = "custom"
+                        await pilot.pause()
+                        screen.query_one("#pro_review_custom", SelectionList).deselect(0)
+                        await pilot.pause()
+                        table = str(screen.query_one("#pro_review_rows", Static).render())
+                        self.assertNotIn(first, table)
+                        self.assertIn(second, table)
+                        await pilot.click("#pro_review_continue")
+                        await pilot.pause()
+                        self.assertEqual(selected, [[second]])
 
     async def test_profile_callback_does_not_leave_stale_scanning_state(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -548,6 +682,73 @@ class StackDashboardTests(unittest.IsolatedAsyncioTestCase):
                     self.assertIn("Failed", str(app.query_one("#stage_pro", Static).render()))
                     self.assertIn("Checkout outcome unknown", str(app.query_one("#state", Static).render()))
                     self.assertFalse(app.busy)
+
+    async def test_prelaunch_device_mismatch_reports_checkout_was_not_opened(self):
+        with tempfile.TemporaryDirectory() as directory:
+            app = self.make_app(directory)
+            fail = SimpleNamespace(
+                returncode=1,
+                stdout=f"EPLUS_ISSUE:checkout_device_mismatch\n{stack.NOT_OPENED_MARKER}\n[X] Pro trial stacking stopped: off\n",
+                stderr="",
+            )
+            with (
+                patch.object(app, "_checkout_device", return_value=SERIAL),
+                patch.object(app, "_poll_connection"),
+                patch("tui.run_child", side_effect=[SCAN_OK, fail]) as run,
+            ):
+                async with app.run_test(size=(110, 35)) as pilot:
+                    await pilot.click("#tab_pro")
+                    await press(app, pilot, "#stack_pro_step")
+                    await settle(app, pilot, lambda: approval_open(app))
+                    await press(app, pilot, "#pro_review_continue")
+                    await settle(app, pilot, lambda: run.call_count == 2 and not approval_open(app))
+                    self.assertIn("Failed", str(app.query_one("#stage_pro", Static).render()))
+                    self.assertIn("Pro · Checkout was not opened", str(app.query_one("#state", Static).render()))
+                    self.assertIn("Selected Android device is unavailable", str(app.query_one("#message", Static).render()))
+                    self.assertFalse(app.busy)
+
+    async def test_billing_installer_mismatch_surfaces_guidance_on_pro_scan_and_launch(self):
+        from tui import SetupNotice
+
+        scan_mismatch = SimpleNamespace(
+            returncode=1,
+            stdout="EPLUS_ISSUE:billing_installer_mismatch\n[X] Pro trial stacking stopped: Play Store Billing for Google One is bound to a different Google account than the one selected.\n",
+            stderr="",
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            app = self.make_app(directory)
+            with (
+                patch.object(app, "_checkout_device", return_value=SERIAL),
+                patch.object(app, "_poll_connection"),
+                patch("tui.run_child", return_value=scan_mismatch),
+            ):
+                async with app.run_test(size=(110, 35)) as pilot:
+                    await pilot.click("#tab_pro")
+                    await press(app, pilot, "#stack_pro_step")
+                    await settle(app, pilot, lambda: isinstance(app.screen, SetupNotice))
+                    self.assertIn("Failed", str(app.query_one("#stage_pro", Static).render()))
+                    self.assertIn("bound to another account", str(app.query_one("#message", Static).render()))
+
+        launch_mismatch = SimpleNamespace(
+            returncode=1,
+            stdout=f"EPLUS_ISSUE:billing_installer_mismatch\n{stack.NOT_OPENED_MARKER}\n",
+            stderr="",
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            app = self.make_app(directory)
+            with (
+                patch.object(app, "_checkout_device", return_value=SERIAL),
+                patch.object(app, "_poll_connection"),
+                patch("tui.run_child", side_effect=[SCAN_OK, launch_mismatch]) as run,
+            ):
+                async with app.run_test(size=(110, 35)) as pilot:
+                    await pilot.click("#tab_pro")
+                    await press(app, pilot, "#stack_pro_step")
+                    await settle(app, pilot, lambda: approval_open(app))
+                    await press(app, pilot, "#pro_review_continue")
+                    await settle(app, pilot, lambda: run.call_count == 2 and not approval_open(app))
+                    self.assertIn("Pro · Checkout was not opened", str(app.query_one("#state", Static).render()))
+                    self.assertIn("bound to another account", str(app.query_one("#message", Static).render()))
 
     async def test_reads_active_play_account_without_prior_offer_check(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -685,12 +886,21 @@ class StackDashboardTests(unittest.IsolatedAsyncioTestCase):
                     command, cancellable, child = calls[0]
                     self.assertIn("--scan", command)
                     self.assertTrue(cancellable)
-                    stop = app.query_one("#stop", Button)
+                    stop = app.query_one("#pro_scan_stop", Button)
                     self.assertTrue(stop.display)
                     self.assertFalse(stop.disabled)
                     self.assertEqual("Stop scan", str(stop.label))
+                    self.assertEqual(stop.region.y, app.query_one("#stack_pro_label").region.y)
+                    self.assertEqual(stop.region.width, 18)
+                    self.assertFalse(app.query_one("#stack_pro_step", Button).display)
                     self.assertTrue(app.query_one("#stack_pro_step", Button).disabled)
-                    app.stop_pressed()
+                    self.assertFalse(app.query_one("#stop", Button).display)
+                    await pilot.click("#tab_settings")
+                    self.assertTrue(app.query_one("#stop", Button).display)
+                    await pilot.click("#tab_pro")
+                    self.assertFalse(app.query_one("#stop", Button).display)
+                    self.assertTrue(app.query_one("#pro_scan_stop", Button).display)
+                    await pilot.click("#pro_scan_stop")
                     await settle(app, pilot, lambda: idle(app))
                     killer.assert_called_once_with(child)
                     self.assertEqual(1, len(calls))
@@ -699,6 +909,8 @@ class StackDashboardTests(unittest.IsolatedAsyncioTestCase):
                     self.assertIn("Pro · Scan stopped", str(app.query_one("#state", Static).render()))
                     self.assertIn("No checkout was opened", str(app.query_one("#message", Static).render()))
                     self.assertFalse(app.query_one("#stop", Button).display)
+                    self.assertFalse(app.query_one("#pro_scan_stop", Button).display)
+                    self.assertTrue(app.query_one("#stack_pro_step", Button).display)
                     self.assertFalse(app.query_one("#stack_pro_step", Button).disabled)
 
     async def test_opening_pro_checkout_has_no_stop(self):
@@ -737,6 +949,8 @@ class StackDashboardTests(unittest.IsolatedAsyncioTestCase):
                     self.assertIsNone(on_start)
                     self.assertTrue(app.busy)
                     self.assertFalse(app.query_one("#stop", Button).display)
+                    self.assertFalse(app.query_one("#pro_scan_stop", Button).display)
+                    self.assertEqual("Opening...", str(app.query_one("#stack_pro_step", Button).label))
                     app.stop_pressed()
                     killer.assert_not_called()
                     release.set()

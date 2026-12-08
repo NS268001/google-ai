@@ -1,6 +1,6 @@
 # ePlus AI Toolkit — Tiếng Việt
 
-<!-- Source README.md git-blob: cb16c14d77e838c5e51795dde76e00beca202acf -->
+<!-- Source README.md git-blob: e94cf64bef5f9b8321e85b731b4cca0c4eaa4ab2 -->
 
 [English](README.md) · **Tiếng Việt** · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md) · [Bahasa Indonesia](README.id.md) · [Filipino](README.fil.md) · [Русский](README.ru.md)
 
@@ -13,6 +13,8 @@
 
 > [!CAUTION]
 > Google Play có thể thu đủ phí tháng ngay hôm nay. Trước khi xác nhận trên Android, hãy kiểm tra tài khoản, số tiền phải trả và ngày gia hạn. Việc mở màn hình thanh toán chưa xác nhận gói đã kích hoạt hoặc bạn sẽ được hoàn tiền.
+
+**Đã đăng ký Pro?** Tính năng thử nghiệm **Ultra → Upgrade existing Pro** trên nhánh phát triển dành cho gói Pro đang hoạt động và bật tự động gia hạn. Màn hình xem xét hiển thị Ultra `20 TB` hoặc `30 TB` nếu Google Play trả về, cùng các tùy chọn Upgrade method. Tính khả dụng do Google quyết định; không bảo đảm nâng cấp thành công, miễn phí hay được hoàn tiền. Trước khi xác nhận **Subscribe** thủ công, kiểm tra đúng tài khoản, **Due today**, ngày bắt đầu Ultra, **Next charge date** và giá gia hạn trong Google Play. Khoản phí $0 hôm nay không có nghĩa Ultra miễn phí hoặc kích hoạt ngay. Chưa xác minh trên thiết bị thật; nếu không xác minh được tài khoản hoặc điều kiện, không tiếp tục và kiểm tra trực tiếp trong Google One. Mặc định hiển thị tên gói; khi trùng tên, công cụ dùng thời hạn hoặc giá quan sát được để phân biệt, sau đó mới bổ sung SKU và Base Plan ID hoặc Offer ID nếu có. Gói chưa xác định vẫn hiện SKU; phần kiểm tra ưu đãi kỹ thuật giữ các định danh. Nhãn hiển thị không thay đổi sản phẩm đã chọn.
 
 ![Giao diện ePlus AI Toolkit](images/terminal-ui-overview.png)
 
@@ -155,14 +157,14 @@ Trên Windows, khi chạy **Check Device & Offers**, công cụ tìm ADB và th�
 
 ### Chọn gói — Ultra hay Pro
 
-Giao diện có ba tab **Settings**, **Ultra** và **Pro**. Mặc định, **Ultra** dùng luồng gộp một lần (one-shot) qua menu thả xuống (`Ultra 30 TB · g1.ai.pro` hoặc `Ultra 20 TB · g1.20tb.v2`) và nút **Run this step**, còn **Legacy steps  +** mở rộng quy trình 3 bước Plan A có kiểm soát ([hướng dẫn gói gộp Ultra một lần](docs/ultra-bundle-checkout.md)). Tab **Pro** (**Scan and review Pro offers**) quét các ưu đãi dùng thử Pro giá $0 và hiển thị bộ lọc lựa chọn; Continue yêu cầu mở trang thanh toán trên Android, không bảo đảm thành công.
+Giao diện có ba tab **Settings**, **Ultra** và **Pro**. Mặc định, **Ultra** dùng luồng gộp một lần (one-shot) qua menu thả xuống (`Google AI Ultra · 30 TB` hoặc `Google AI Ultra · 20 TB`) và nút **Run this step**, còn **Legacy steps  +** mở rộng quy trình 3 bước Plan A có kiểm soát ([hướng dẫn gói gộp Ultra một lần](docs/ultra-bundle-checkout.md)). Tab **Pro** (**Scan and review Pro offers**) quét các ưu đãi dùng thử Pro giá $0 và hiển thị bộ lọc lựa chọn; Continue yêu cầu mở trang thanh toán trên Android, không bảo đảm thành công.
 
 Trong **Legacy steps  +** (Initial → Add Ultra → Strip base), nút **Run this step** chạy bước đã chọn. Nếu khởi động giao diện ở chế độ hướng dẫn, chính nút đó mang tên **Start sequence**. Mỗi bước trả phí tiếp theo vẫn cần xác nhận riêng.
 
 > [!WARNING]
 > **Cảnh báo tương thích Antigravity:** Cộng đồng báo cáo trial Pro 15 tháng (`g1.2tb.ai.15months_eft`) có thể bị giới hạn quyền truy cập mô hình nâng cao của Antigravity. Google chưa xác nhận giới hạn riêng cho SKU này. Các trial khác cũng không được bảo đảm tương thích; hãy kiểm tra quyền lợi qua dịch vụ chính thức của Google.
 
-Ở tab **Ultra** (luồng gộp mặc định), chọn `Ultra 30 TB · g1.ai.pro` hoặc `Ultra 20 TB · g1.20tb.v2` rồi nhấn **Run this step** để xác minh tài khoản Google Play đang hoạt động và truy vấn 17 ưu đãi dùng thử Pro cùng SKU Ultra đã chọn (loại bỏ các gói 15 và 18 tháng). Các gói dùng thử có kỳ đầu tiên `$0` được sắp xếp từ ngắn nhất đến dài nhất và đặt gói Ultra trả phí hằng tháng ở cuối, sau đó hiện hộp thoại xem lại trước khi **Continue** mở một phiên thanh toán Google Play (**Opening...**). Trong **Pro**, chọn **Run this step** cạnh **Scan and review Pro offers**, sau đó chọn **All Offers** (mặc định), **Exclude 15-Month Offer** hoặc **Custom Selection**. Bộ lọc thay đổi danh sách xem xét. Hành vi lựa chọn đã được kiểm tra bằng test offline, chưa kiểm thử thanh toán trên Android thực tế. Ưu đãi hiển thị không chứng minh đủ điều kiện. Chọn **Continue** để kiểm tra và đăng ký ưu đãi đủ điều kiện qua Google.
+Ở tab **Ultra** (luồng gộp mặc định), chọn `Google AI Ultra · 30 TB` hoặc `Google AI Ultra · 20 TB` rồi nhấn **Run this step** để xác minh tài khoản Google Play đang hoạt động và truy vấn 17 ưu đãi dùng thử Pro cùng SKU Ultra đã chọn (loại bỏ các gói 15 và 18 tháng). Các gói dùng thử có kỳ đầu tiên `$0` được sắp xếp từ ngắn nhất đến dài nhất và đặt gói Ultra trả phí hằng tháng ở cuối, sau đó hiện hộp thoại xem lại trước khi **Continue** mở một phiên thanh toán Google Play (**Opening...**). Trong **Pro**, chọn **Run this step** cạnh **Scan and review Pro offers**, sau đó chọn **All Offers** (mặc định), **Exclude 15-Month Offer** hoặc **Custom Selection**. Bộ lọc thay đổi danh sách xem xét. Hành vi lựa chọn đã được kiểm tra bằng test offline, chưa kiểm thử thanh toán trên Android thực tế. Ưu đãi hiển thị không chứng minh đủ điều kiện. Chọn **Continue** để kiểm tra và đăng ký ưu đãi đủ điều kiện qua Google.
 
 Trạng thái chuyển từ **Ready** sang **Scanning**, rồi **Review**. Continue yêu cầu mở thanh toán trên Android; không bảo đảm mở thành công. Quét hoặc mở thanh toán thất bại hiển thị **Failed**; quét Pro thành công nhưng không có ưu đãi hiển thị **Completed**. Nhấn Cancel hoặc Esc để hủy và trở về **Ready** mà không bắt đầu thanh toán. Continue bị vô hiệu hóa khi không chọn ưu đãi nào. Completed nghĩa là quét Pro thành công nhưng không có ưu đãi hoặc hệ thống báo đã mở trang thanh toán. Cả hai không xác nhận đăng ký đã kích hoạt. Nếu chưa rõ kết quả, hãy kiểm tra Google Play trước khi thử lại.
 
@@ -179,7 +181,7 @@ Không tab nào đảm bảo đủ điều kiện, đăng ký miễn phí hay ho
 
 Mở **Settings** để kiểm tra thiết bị và ưu đãi, hoặc **Ultra** / **Pro** để quét và mở thanh toán. Trong **Ultra**, hàng tiến trình **Legacy steps  +** làm nổi bật bước đang chạy và chỉ hiện **Verified** sau khi bạn xác nhận trên Google Play. Ngay sau tên công cụ là phiên bản đang chạy hoặc mã commit rút gọn. Bạn có thể đối chiếu số phiên bản với [các bản phát hành trên GitHub](https://github.com/hoangsvit/google-ai/releases). Đầu màn hình cũng hiển thị ngày, giờ địa phương và độ lệch UTC. Bên trái thanh dưới cùng là **Debug**, **Run** và **Quit**. Mục **Support** ở bên phải có hai liên kết Telegram: **Announcements** để xem thông báo và **Group Chat** để vào nhóm trao đổi.
 
-Trên tab **Ultra**, mặc định bạn chọn `Ultra 30 TB · g1.ai.pro` hoặc `Ultra 20 TB · g1.20tb.v2` rồi bấm **Run this step** cho luồng gộp một lần ([hướng dẫn gói gộp Ultra](docs/ultra-bundle-checkout.md)). Nếu cần dùng quy trình 3 bước Plan A cũ, hãy mở **Legacy steps  +** (bước 1–3 tương ứng Step 2–4 trong dòng lệnh và lịch sử). **Check Device & Offers** là tùy chọn. Hộp xác nhận hiển thị hồ sơ Play đang hoạt động. Dùng **Choose account** nếu muốn chọn hồ sơ khác. Công cụ kiểm tra thiết bị, tài khoản Play đang hoạt động và ưu đãi trước khi mở thanh toán.
+Trên tab **Ultra**, mặc định bạn chọn `Google AI Ultra · 30 TB` hoặc `Google AI Ultra · 20 TB` rồi bấm **Run this step** cho luồng gộp một lần ([hướng dẫn gói gộp Ultra](docs/ultra-bundle-checkout.md)). Nếu cần dùng quy trình 3 bước Plan A cũ, hãy mở **Legacy steps  +** (bước 1–3 tương ứng Step 2–4 trong dòng lệnh và lịch sử). **Check Device & Offers** là tùy chọn. Hộp xác nhận hiển thị hồ sơ Play đang hoạt động. Dùng **Choose account** nếu muốn chọn hồ sơ khác. Công cụ kiểm tra thiết bị, tài khoản Play đang hoạt động và ưu đãi trước khi mở thanh toán.
 
 Chọn riêng Step 2, 3 hoặc 4 theo gói hiện có. Step 3 cần một giao dịch **30 GB + Gmail Add-on** trên đúng tài khoản Play. Step 4 cần **30 GB + Ultra** và có thể gỡ 30 GB vào ngày gia hạn. Toolkit có thể đối chiếu cả gói mua bên ngoài công cụ với bản ghi Google Play của tài khoản đã chọn.
 
@@ -189,7 +191,7 @@ Trước **mỗi bước thanh toán trên giao diện**, bạn phải xác nh�
 
 Khi một bước đang chạy, các nút **Check Device & Offers**, **Run** và mục chọn bước sẽ tạm khóa để tránh chạy nhiều thao tác cùng lúc. Bạn vẫn có thể xem trợ giúp và nhật ký kỹ thuật. Nút **Next** chỉ xuất hiện khi kết quả thanh toán có thể được kiểm tra trước khi tiếp tục; nếu xảy ra lỗi hoặc chưa rõ kết quả, công cụ không cho chuyển sang bước kế tiếp.
 
-**Dừng hoặc thoát:** Với Steps 0–1, dùng **Stop check** để yêu cầu dừng tiến trình trên máy. Với **Stop scan** (trên tab Ultra và Pro), khi đang quét chỉ đọc trước lúc duyệt, nút này sẽ dừng ngay tiến trình quét (trên tab **Ultra**, **Stop scan** thay vào vị trí **Run this step**, hoặc hiện ở **Live Status** nếu bạn chuyển tab; trên tab **Pro**, nút nằm ở **Live Status**). Sau khi đã xác nhận mở thanh toán, nút chuyển thành **Opening...** và không thể hủy giữa chừng. Với Steps 2–4, **Stop after this step** chỉ ngăn chạy tiếp bước sau, **không buộc dừng giao dịch đang xử lý**. Nếu nhấn **Q / Exit** trong lúc đang mở hoặc chờ thanh toán, công cụ sẽ đợi bước hiện tại kết thúc rồi mới thoát. Phím **D** bật/tắt nhật ký kỹ thuật, còn **R** chạy thao tác của tab hiện tại.
+**Dừng hoặc thoát:** Với Steps 0–1, dùng **Stop check** để yêu cầu dừng tiến trình trên máy. Với **Stop scan** (trên tab Ultra và Pro), khi đang quét chỉ đọc trước lúc duyệt, nút này sẽ dừng ngay tiến trình quét (**Stop scan** thay vào vị trí **Run this step** trên tab đang mở, hoặc hiện ở **Live Status** nếu bạn chuyển tab). Sau khi đã xác nhận mở thanh toán, nút chuyển thành **Opening...** và không thể hủy giữa chừng. Với Steps 2–4, **Stop after this step** chỉ ngăn chạy tiếp bước sau, **không buộc dừng giao dịch đang xử lý**. Nếu nhấn **Q / Exit** trong lúc đang mở hoặc chờ thanh toán, công cụ sẽ đợi bước hiện tại kết thúc rồi mới thoát. Phím **D** bật/tắt nhật ký kỹ thuật, còn **R** chạy thao tác của tab hiện tại. Nếu mở **Legacy steps  +** trong lúc quét nâng cấp, **Stop scan** nằm ở **Live Status**, kể cả khi vẫn ở tab Ultra.
 
 ### Thông tin thiết bị, tài khoản và lịch sử
 

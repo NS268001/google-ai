@@ -130,6 +130,7 @@ jobs:
         run: |
           python -m unittest discover -s tests -p 'test_pro_trials.py' -v
           python -m unittest discover -s tests -p 'test_ultra_checkout.py' -v
+          python -m unittest discover -s tests -p 'test_ultra_upgrade.py' -v
       - name: Step 1 dynamic offer discovery tests (offline)
         if: ${{ steps.scope.outputs.runtime == 'true' }}
         run: python -m unittest discover -s tests -p 'test_offer_discovery.py' -v

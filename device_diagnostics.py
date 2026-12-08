@@ -6,7 +6,9 @@ start the *local* ADB server, so this is not a zero-side-effect probe.
 """
 from __future__ import annotations
 
+import base64
 from dataclasses import dataclass
+import hashlib
 from importlib import metadata
 import os
 from pathlib import Path
@@ -14,6 +16,7 @@ import re
 import shutil
 import subprocess
 import sys
+import uuid
 
 from device_selector import online_serials, prefer_alias, same_boot_transports
 
@@ -91,7 +94,10 @@ def locate_adb(platform_name: str | None = None) -> str | None:
             Path("C:/Program Files (x86)/Netease/MuMuPlayer-12.0/shell/adb.exe"),
             Path("D:/Program Files/Netease/MuMu/nx_main/adb.exe"),
             Path("D:/Program Files/Netease/MuMu/nx_device/12.0/shell/adb.exe"),
+            Path("C:/Program Files/Netease/MuMu/nx_device/12.0/shell/adb.exe"),
             Path("C:/Program Files/Netease/MuMu/nx_main/adb.exe"),
+            Path("C:/Program Files/LDPlayer/LDPlayer9/adb.exe"),
+            Path("D:/Program Files/LDPlayer/LDPlayer9/adb.exe"),
             Path(os.environ.get("PROGRAMFILES") or "C:/Program Files")
             / "Netease/MuMu Player 12/shell/adb.exe",
         ]
@@ -115,6 +121,85 @@ def _run(adb: str, args: list[str]):
         return None
 
 
+def play_store_major_version(adb: str, serial: str) -> tuple[int | None, str]:
+    """Read Google Play Store (major, versionName) from dumpsys without side effects."""
+    if not adb or not serial:
+        return None, ""
+    response = _run(adb, ["-s", serial, "shell", "dumpsys", "package", GOOGLE_PLAY])
+    if response is None or response.returncode != 0:
+        return None, ""
+    match = re.search(r"versionName=([0-9]+)(?:\.[0-9A-Za-z._-]+)?", response.stdout or "")
+    if not match:
+        return None, ""
+    return int(match.group(1)), match.group(0).split("=", 1)[1]
+
+
+_FINSKY_INSTALLER_DIGEST_RE = re.compile(
+    r"(?:Account determined from installer data\s*-|"
+    r"Billing preferred account via [^:]+ for " + re.escape(GOOGLE_ONE) + r":)"
+    r"\s*\[([A-Za-z0-9_-]{43,44})\]"
+)
+
+
+def play_account_digest(account: str) -> str:
+    """Return Play Store Finsky's URL-safe base64 SHA-256 digest for an email."""
+    normalized = str(account or "").strip().lower()
+    if not normalized:
+        return ""
+    return base64.urlsafe_b64encode(hashlib.sha256(normalized.encode("utf-8")).digest()).decode("ascii").rstrip("=")
+
+
+def mark_billing_check(adb: str, serial: str) -> str:
+    """Write a non-destructive logcat marker before launching Google One."""
+    if not adb or not serial:
+        return ""
+    marker = uuid.uuid4().hex[:12]
+    response = _run(adb, ["-s", serial, "shell", "log", "-t", "EPLUS_BILLING_CHECK", marker])
+    if response is None or response.returncode != 0:
+        return ""
+    return marker
+
+
+def parse_google_one_billing_digest(log_text: str, marker: str = "") -> str:
+    """Extract the latest Finsky installer billing digest for Google One after marker."""
+    lines = log_text.splitlines()
+    if marker:
+        idx = -1
+        for pos, line in enumerate(lines):
+            if marker in line and "EPLUS_BILLING_CHECK" in line:
+                idx = pos
+        if idx < 0:
+            return ""
+        lines = lines[idx + 1:]
+    found = ""
+    for line in lines:
+        if GOOGLE_ONE not in line or "Finsky" not in line:
+            continue
+        match = _FINSKY_INSTALLER_DIGEST_RE.search(line)
+        if match:
+            found = match.group(1).rstrip("=")
+    return found
+
+
+def read_google_one_billing_digest(adb: str, serial: str, marker: str = "") -> str:
+    """Read recent Finsky billing installer logs via ADB without clearing logcat."""
+    if not adb or not serial:
+        return ""
+    response = _run(adb, ["-s", serial, "logcat", "-d", "-s", "EPLUS_BILLING_CHECK:I", "Finsky:I"])
+    if response is None or response.returncode != 0:
+        return ""
+    return parse_google_one_billing_digest(response.stdout or "", marker)
+
+
+def billing_installer_account_mismatch(adb: str, serial: str, expected_account: str, marker: str = "") -> bool:
+    """True when Finsky binds Google One Billing to a different account digest."""
+    expected = play_account_digest(expected_account)
+    if not expected:
+        return False
+    observed = read_google_one_billing_digest(adb, serial, marker)
+    return bool(observed and observed != expected)
+
+
 def open_google_one_listing(expected_serial: str = "") -> str:
     """Open the official app listing on the checked device after a user click."""
     adb = locate_adb()
@@ -135,6 +220,30 @@ def open_google_one_listing(expected_serial: str = "") -> str:
     listing = _run(adb, [*target, "am", "start", "-W", "-a", "android.intent.action.VIEW",
                          "-d", GOOGLE_ONE_PLAY_URL, "-p", GOOGLE_PLAY])
     if listing is None or listing.returncode or "Status: ok" not in listing.stdout.splitlines():
+        return "launch_failed"
+    return "opened"
+
+
+def open_google_one_app(expected_serial: str = "") -> str:
+    """Open the official Google One launcher, never a billing intent."""
+    adb = locate_adb()
+    if not adb:
+        return "missing_adb"
+    online = online_serials(adb)
+    if not online or (expected_serial and expected_serial not in online):
+        return "device_offline"
+    serial = expected_serial or prefer_alias(online)
+    if not expected_serial and not same_boot_transports(adb, serial, online):
+        return "multiple_devices"
+    target = ["-s", serial, "shell"]
+    packages = _run(adb, [*target, "pm", "list", "packages", "-e", GOOGLE_ONE])
+    if packages is None or packages.returncode:
+        return "launch_failed"
+    if f"package:{GOOGLE_ONE}" not in packages.stdout.splitlines():
+        return "app_unavailable"
+    launched = _run(adb, [*target, "am", "start", "-W", "-a", "android.intent.action.MAIN",
+                          "-c", "android.intent.category.LAUNCHER", "-p", GOOGLE_ONE])
+    if launched is None or launched.returncode or "Status: ok" not in launched.stdout.splitlines():
         return "launch_failed"
     return "opened"
 

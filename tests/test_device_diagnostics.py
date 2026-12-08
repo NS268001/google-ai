@@ -229,6 +229,119 @@ class DeviceDiagnosticsTests(unittest.TestCase):
             self.assertEqual(mod.launch_app(), 1234)
             self.assertEqual(pause.call_count, 2)
 
+    def test_switch_play_and_google_one_expands_play_menu_and_verifies_both(self):
+        play_home = (
+            '<hierarchy><node package="com.android.vending" clickable="true" '
+            'content-desc="Signed in as First User first@example.com&#10;Account and settings." '
+            'bounds="[900,84][1044,228]"/></hierarchy>'
+        )
+        play_collapsed = (
+            '<hierarchy><node package="com.android.vending" clickable="true" '
+            'content-desc="Signed in as First User first@example.com&#10;Account list collapsed.&#10;Expand account list." '
+            'bounds="[78,234][841,540]"/>'
+            '<node package="com.android.vending" resource-id="com.android.vending:id/og_compact_header_secondary_text" '
+            'text="first@example.com" bounds="[324,355][841,414]"/></hierarchy>'
+        )
+        play_expanded = (
+            '<hierarchy><node package="com.android.vending" '
+            'content-desc="Signed in as First User first@example.com&#10;Account list expanded.&#10;Collapse account list." '
+            'bounds="[78,234][841,540]"/>'
+            '<node package="com.android.vending" text="target@example.com" '
+            'bounds="[228,813][621,858]"/></hierarchy>'
+        )
+        play_switched = (
+            '<hierarchy><node package="com.android.vending" clickable="true" '
+            'content-desc="Signed in as Target target@example.com&#10;Account and settings." '
+            'bounds="[900,84][1044,228]"/></hierarchy>'
+        )
+        g1_home = (
+            '<hierarchy><node package="com.google.android.apps.subscriptions.red" clickable="true" '
+            'resource-id="com.google.android.apps.subscriptions.red:id/selected_account_disc" '
+            'content-desc="Signed in as First User first@example.com&#10;Account and settings." '
+            'bounds="[912,96][1080,240]"/></hierarchy>'
+        )
+        g1_menu = (
+            '<hierarchy><node package="com.google.android.apps.subscriptions.red" '
+            'resource-id="com.google.android.apps.subscriptions.red:id/og_compact_header_secondary_text" '
+            'text="first@example.com" bounds="[324,355][841,414]"/>'
+            '<node package="com.google.android.apps.subscriptions.red" '
+            'resource-id="com.google.android.apps.subscriptions.red:id/og_secondary_account_information" '
+            'text="target@example.com" bounds="[228,978][621,1026]"/></hierarchy>'
+        )
+        g1_switched = (
+            '<hierarchy><node package="com.google.android.apps.subscriptions.red" clickable="true" '
+            'resource-id="com.google.android.apps.subscriptions.red:id/selected_account_disc" '
+            'content-desc="Signed in as Target target@example.com&#10;Account and settings." '
+            'bounds="[912,96][1080,240]"/></hierarchy>'
+        )
+        xml_seq = iter([
+            play_home, play_collapsed, play_expanded, play_switched,
+            g1_home, g1_menu, g1_switched,
+        ])
+
+        def shell(_, command, **kwargs):
+            if command.startswith("pm path"):
+                return "package:/data/app/base.apk"
+            if command.startswith("cmd package resolve-activity"):
+                return "com.android.vending/com.google.android.finsky.activities.MainActivity"
+            return ""
+
+        with patch.object(mod, "available_google_accounts", return_value=["first@example.com", "target@example.com"]), \
+             patch.object(mod, "sh", side_effect=shell) as adb, \
+             patch.object(mod, "ui_xml", side_effect=lambda: next(xml_seq)), \
+             patch.object(mod, "tap") as tap, \
+             patch.object(mod, "current_play_account", return_value="target@example.com") as verify_play, \
+             patch.object(mod.time, "sleep"):
+            result = mod.switch_play_and_google_one("Target@example.com")
+
+        self.assertEqual(result, {
+            "status": "ready",
+            "account": "target@example.com",
+            "play": "switched",
+            "google_one": "switched",
+            "multi_account": True,
+        })
+        tap.assert_any_call(972, 156)   # Play avatar
+        tap.assert_any_call(459, 387)   # Play expand header
+        tap.assert_any_call(424, 835)   # Play target row
+        tap.assert_any_call(996, 168)   # Google One avatar
+        tap.assert_any_call(424, 1002)  # Google One target row
+        adb.assert_any_call("shell", f"am force-stop {mod.PKG}", timeout=15)
+        verify_play.assert_called_once_with(restart=True)
+
+    def test_switch_play_and_google_one_stops_on_invalid_or_missing_app(self):
+        self.assertEqual(mod.switch_play_and_google_one("not-an-email"), {"status": "invalid_account"})
+
+        play_ok = (
+            '<hierarchy><node package="com.android.vending" clickable="true" '
+            'content-desc="Signed in as User target@example.com&#10;Account and settings." '
+            'bounds="[900,84][1044,228]"/></hierarchy>'
+        )
+
+        def shell(_, command, **kwargs):
+            if f"pm path {mod.VENDING}" in command:
+                return "package:/vending/base.apk"
+            if f"pm path {mod.PKG}" in command:
+                return ""
+            if command.startswith("cmd package resolve-activity"):
+                return "com.android.vending/Main"
+            return ""
+
+        with patch.object(mod, "available_google_accounts", return_value=["target@example.com"]), \
+             patch.object(mod, "sh", side_effect=shell), \
+             patch.object(mod, "ui_xml", return_value=play_ok), \
+             patch.object(mod, "current_play_account") as verify_play, \
+             patch.object(mod.time, "sleep"):
+            result = mod.switch_play_and_google_one("target@example.com")
+
+        self.assertEqual(result, {
+            "status": "google_one_missing",
+            "play": "already_active",
+            "google_one": "app_missing",
+            "multi_account": False,
+        })
+        verify_play.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

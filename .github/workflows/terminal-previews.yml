@@ -14,6 +14,8 @@ on:
       - 'offer_discovery.py'
       - 'pro_trial_stack.py'
       - 'ultra_checkout.py'
+      - 'ultra_upgrade.py'
+      - 'tests/test_ultra_upgrade.py'
       - 'tests/test_ultra_checkout.py'
       - 'pro_trials.py'
       - 'sku_check_core.py'
@@ -31,6 +33,11 @@ on:
       - 'scripts/ci/capture_terminal.py'
       - 'scripts/ci/terminal_preview_app.py'
       - '.github/workflows/terminal-previews.yml'
+  # No path filter on cleanup: a PR may have produced previews earlier even
+  # if its final diff no longer includes a UI file. Never check out PR code
+  # in response to pull_request_target.
+  pull_request_target:
+    types: [closed]
 
 permissions:
   contents: read
@@ -41,6 +48,7 @@ concurrency:
 
 jobs:
   capture:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -66,6 +74,7 @@ jobs:
           python -m unittest discover -s tests -p 'test_offer_discovery.py' -v
           python -m unittest discover -s tests -p 'test_pro_trial_stack.py' -v
           python -m unittest discover -s tests -p 'test_ultra_checkout.py' -v
+          python -m unittest discover -s tests -p 'test_ultra_upgrade.py' -v
       - name: Capture running terminal (synthetic states only)
         env:
           XTERM_DIST: ${{ runner.temp }}/terminal-xterm/node_modules/@xterm/xterm
@@ -80,7 +89,7 @@ jobs:
 
   publish:
     # A fork's untrusted code never receives write permissions or publishes images.
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     needs: capture
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -143,6 +152,15 @@ jobs:
               "31-pro-review-compact.png": "Pro review — compact terminal (90×20)",
               "33-ultra-review.png": "Ultra price review — synthetic bundle (Pro trials, Ultra last)",
               "34-ultra-opened.png": "Ultra checkout opened — manual Google Play steps (synthetic)",
+              "35-account-picker-windows.png": "Choose account popup — Windows Switch Play & One",
+              "36-ultra-upgrade-review.png": "Pro to Ultra upgrade review — target plan and upgrade method",
+              "37-ultra-upgrade-ready.png": "Pro to Ultra — ready",
+              "38-ultra-upgrade-scanning.png": "Pro to Ultra — read-only scan (synthetic)",
+              "39-ultra-upgrade-legacy-scanning.png": "Pro to Ultra — Stop scan in Live Status (legacy)",
+              "40-ultra-upgrade-review-compact.png": "Pro to Ultra — review (90×20)",
+              "41-ultra-upgrade-opening.png": "Pro to Ultra — opening checkout (synthetic)",
+              "42-ultra-upgrade-opened.png": "Pro to Ultra — checkout opened, not confirmed (synthetic)",
+              "43-ultra-upgrade-blocked.png": "Pro to Ultra — no active subscription (synthetic)",
           }
           expected = sorted(previews)
           paths = sorted(p.name for p in Path('images').iterdir())
@@ -163,8 +181,13 @@ jobs:
               return json.loads(result.stdout) if result.stdout.strip() else None
 
           root = f'/repos/{repo}'
-          if api(f'{root}/pulls/{number}')['head']['sha'] != head:
-              raise SystemExit('PR has a newer commit; skipping stale screenshots')
+
+          def require_current_open_pr():
+              pr = api(f'{root}/pulls/{number}')
+              if pr['state'] != 'open' or pr['head']['sha'] != head:
+                  raise SystemExit('PR is closed or has a newer commit; skipping stale screenshots')
+
+          require_current_open_pr()
           elements = []
           for name in expected:
               data = (Path('images') / name).read_bytes()
@@ -183,8 +206,7 @@ jobs:
           commit = api(f'{root}/git/commits', 'POST', {
               'message': f'Update terminal previews for PR #{number} ({head[:12]})',
               'tree': tree['sha'], 'parents': [parent]})['sha']
-          if api(f'{root}/pulls/{number}')['head']['sha'] != head:
-              raise SystemExit('PR has a newer commit; skipping stale screenshots')
+          require_current_open_pr()
           if current:
               api(f'{root}/git/refs/heads/{branch}', 'PATCH', {'sha': commit, 'force': False})
           else:
@@ -215,3 +237,45 @@ jobs:
               summary.write(body + '\n')
           print(f'Published {len(expected)} preview images for {head[:12]}.')
           PY
+
+  cleanup:
+    # Trusted base-branch workflow. No checkout, artifacts or PR-provided shell
+    # code; the sole writable ref is the numeric PR's generated preview branch.
+    if: github.event_name == 'pull_request_target' && github.event.action == 'closed' && github.event.pull_request.merged == true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - name: Delete merged PR preview branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]]
+          merged=$(gh api "repos/$GH_REPO/pulls/$PR_NUMBER" --jq '.merged')
+          if [[ "$merged" != true ]]; then
+            echo "PR #$PR_NUMBER is not merged; keeping previews."
+            exit 0
+          fi
+          branch="ui-snapshots/pr-$PR_NUMBER"
+          # DELETE is idempotent: missing refs are already clean. GitHub may
+          # return 422 for a missing ref, so confirm absence with GET before
+          # accepting a failed delete. All other API failures remain visible.
+          if output=$(gh api --method DELETE "repos/$GH_REPO/git/refs/heads/$branch" 2>&1); then
+            echo "Deleted $branch."
+          else
+            if lookup=$(gh api "repos/$GH_REPO/git/ref/heads/$branch" 2>&1); then
+              echo "::error::Could not delete $branch: $output"
+              exit 1
+            elif [[ "$lookup" == *"HTTP 404"* ]]; then
+              echo "$branch is already absent."
+            else
+              echo "::error::Could not verify $branch: $lookup"
+              exit 1
+            fi
+          fi

@@ -29,6 +29,35 @@ def js_var(script, name):
     return json.loads(match.group(1)) if match else None
 
 
+class AdaptiveLabelTests(unittest.TestCase):
+    def test_catalog_names_and_unknown_fallback(self):
+        from sku_catalog import display_plan_name
+        for capacity, sku in CATALOG.ultra_monthly_products.items():
+            self.assertEqual(display_plan_name(sku), f"Google AI Ultra · {capacity}")
+        self.assertEqual(display_plan_name(CATALOG.pro_reference_product), "Google AI Pro")
+        self.assertEqual(display_plan_name("g1.synthetic.unknown"), "Unknown Google One plan · g1.synthetic.unknown")
+
+    def test_context_and_collision_fallback_preserve_order(self):
+        from sku_catalog import adaptive_plan_labels
+        a, b = CATALOG.pro_trial_products[:2]
+        name = "Google AI Pro"
+        distinct = [(name, "12 months", a, "", ""), (name, "18 months", b, "", "")]
+        self.assertEqual(adaptive_plan_labels(distinct), [name, name])
+        same = [(name, "12 months", a, "", ""), (name, "12 months", b, "", "")]
+        self.assertEqual(adaptive_plan_labels(same), [f"{name} · {a}", f"{name} · {b}"])
+        self.assertEqual(adaptive_plan_labels(same[::-1]), [f"{name} · {b}", f"{name} · {a}"])
+        offers = [(name, "12 months", a, "monthly", "offer-a"),
+                  (name, "12 months", a, "monthly", "offer-b"),
+                  (name, "12 months", a, "annual", "offer-c")]
+        self.assertEqual(adaptive_plan_labels(offers), [
+            f"{name} · {a} · Plan: monthly · Offer: offer-a",
+            f"{name} · {a} · Plan: monthly · Offer: offer-b",
+            f"{name} · {a} · Plan: annual",
+        ])
+        self.assertEqual(adaptive_plan_labels([same[0], same[0]]),
+                         [f"{name} · {a}", f"{name} · {a}"])
+
+
 class CatalogContentTests(unittest.TestCase):
     def test_retired_checkout_catalog_is_absent(self):
         self.assertNotIn("pro_checkout", raw_catalog())

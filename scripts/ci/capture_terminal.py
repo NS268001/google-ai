@@ -7,6 +7,7 @@ import codecs
 import fcntl
 import os
 import pty
+import re
 import select
 import signal
 import struct
@@ -26,13 +27,13 @@ CASES = [
     ("02-disconnected", "disconnected", 110, 35, ("Android is not connected", "Got it")),
     ("03-offer-found", "offer_found", 110, 35, ("Review the offer check", "Got it")),
     ("04-step-picker-compact", "step_picker", 90, 20,
-     ("Ultra 30 TB · g1.ai.pro", "Run this step", "Ultra · Ready", "Refunds are not guaranteed.", "Live Status")),
+     ("Google AI Ultra · 30 TB", "Run this step", "Ultra · Ready", "Refunds are not guaranteed.", "Live Status")),
     ("05-approval-compact", "approval", 90, 20, ("Review the 30 GB plan and Gmail add-on?", "Cancel", "Continue")),
     ("06-play-review", "review", 110, 35, ("Verified in Google Play",)),
     ("07-linux-startup", "linux_startup", 110, 35,
      ("Settings", "Check Device & Offers", "Diagnose Android", "Live Status", "Ready")),
     ("08-linux-step-picker", "linux_step_picker", 110, 35,
-     ("Ultra 30 TB · g1.ai.pro", "Run this step", "Ultra · Ready", "Refunds are not guaranteed.", "Live Status")),
+     ("Google AI Ultra · 30 TB", "Run this step", "Ultra · Ready", "Refunds are not guaranteed.", "Live Status")),
     ("09-step1-sku-offers", "sku_offers", 120, 55,
      ("OBSERVED OFFERS (READ-ONLY)", "g1.30gb", "Currency: USD", "Check Device & Offers")),
     ("10-step1-sku-missing", "sku_missing", 120, 55,
@@ -70,27 +71,53 @@ CASES = [
      ("Pro", "Scan and review Pro offers", "Run this step", "Pro · Ready", "Live Status")),
     ("28-pro-review-all", "pro_review_all", 120, 42,
      ("Offer Selection", "All Offers (Default)", "3 observed offer(s) shown.",
-      "Antigravity", "g1.2tb.ai.15months_eft", "Continue", "Cancel")),
+      "Antigravity", "Google AI Pro", "15 months", "Continue", "Cancel")),
     ("29-pro-review-exclude15", "pro_review_exclude15", 120, 42,
-     ("Exclude 15-Month Offer", "2 observed offer(s) shown.", "g1.2tb.ai.12months_eft",
-      "g1.2tb.ai.18months_eft", "Continue", "Cancel")),
+     ("Exclude 15-Month Offer", "2 observed offer(s) shown.", "Google AI Pro",
+      "12 months", "18 months", "Continue", "Cancel")),
     ("30-pro-review-custom", "pro_review_custom", 120, 42,
-     ("Custom Selection", "1 observed offer(s) shown.", "12 months  |  g1.2tb.ai.12months_eft", "Continue", "Cancel")),
+     ("Custom Selection", "1 observed offer(s) shown.", "Google AI Pro", "Continue", "Cancel")),
     ("31-pro-review-compact", "pro_review_all", 90, 20,
      ("Offer Selection", "All Offers (Default)", "3 observed offer(s) shown.",
-      "12 months  |  g1.2tb.ai.12months_eft", "Continue", "Cancel")),
+      "Google AI Pro", "Continue", "Cancel")),
     ("33-ultra-review", "ultra_review", 120, 42,
      ("Review Ultra checkout (paid)", "Refunds are not guaranteed", "Pro free trials in this checkout (3",
-      "g1.2tb.ai.2months_eft", "g1.play.2tb.ai.student", "g1.ai.2tb.12months_eft",
+      "Google AI Pro: 2 months", "g1.play.2tb.ai.student", "g1.ai.2tb.12months_eft",
       "Ultra 30 TB:", "$199.99", "Estimated due today", "Continue", "Cancel")),
     ("34-ultra-opened", "ultra_opened", 110, 35,
      ("Ultra · Completed", "Ultra · Checkout opened", "nothing is confirmed yet", "Live Status")),
+    ("35-account-picker-windows", "account_picker_windows", 120, 42,
+     ("Google accounts on this device", "Toolkit target account", "pr***e@example.invalid",
+      "Remove account in Android", "Use selected account", "Switch Play & One")),
+    ("36-ultra-upgrade-review", "ultra_upgrade_review", 120, 42,
+     ("Review Pro", "Active Pro subscription to replace", "Target Ultra plan", "Upgrade method",
+      "Pay full price today (Default)", "Google AI Pro", "Cancel", "Continue")),
+    ("37-ultra-upgrade-ready", "ultra_upgrade_ready", 110, 35,
+     ("Upgrade existing Pro", "Google AI Ultra · 30 TB", "Ultra · Ready", "Live Status")),
+    ("38-ultra-upgrade-scanning", "ultra_upgrade_scanning", 120, 42,
+     ("Scan Pro -> Ultra upgrade", "Ultra · Scanning", "Stop scan", "No checkout opened.")),
+    ("39-ultra-upgrade-legacy-scanning", "ultra_upgrade_legacy_scanning", 120, 42,
+     ("Scan Pro -> Ultra upgrade", "Hide legacy steps", "Stop scan", "Live Status")),
+    ("40-ultra-upgrade-review-compact", "ultra_upgrade_review", 90, 20,
+     ("Review Pro", "Upgrade method", "Pay full price today (Default)", "Cancel", "Continue")),
+    ("41-ultra-upgrade-opening", "ultra_upgrade_opening", 120, 42,
+     ("Open Ultra upgrade", "Opening...", "cannot stop mid-launch", "Live Status")),
+    ("42-ultra-upgrade-opened", "ultra_upgrade_opened", 120, 42,
+     ("Ultra · Completed", "Ultra · Upgrade checkout opened", "nothing is confirmed yet", "Live Status")),
+    ("43-ultra-upgrade-blocked", "ultra_upgrade_blocked", 120, 42,
+     ("No active Pro subscription found", "Got it")),
 ]
 
 
 def _in_order(visible, labels):
     positions = [visible.find(label) for label in labels]
     return all(p >= 0 for p in positions) and positions == sorted(positions)
+
+
+def _has_offer_row(visible, period, plan):
+    # Match the rendered Rich table row, not the Custom Selection list.
+    pattern = rf"│\s*\d+\s*│\s*{re.escape(period)}\s*│\s*{re.escape(plan)}\s*│"
+    return any(re.search(pattern, line) for line in visible.splitlines())
 
 
 def main():
@@ -151,17 +178,24 @@ def main():
                         if scenario == "pro_startup":
                             matches = matches and "Review offers" not in visible
                         if scenario == "pro_review_exclude15":
-                            matches = matches and "g1.2tb.ai.15months_eft" not in visible
+                            matches = matches and not _has_offer_row(visible, "15 months", "Google AI Pro")
                         if scenario == "ultra_review":
                             # Archive rules: paid-first 6-month product skipped, second
                             # Ultra offer ignored, equal durations kept in Play order.
-                            matches = matches and "6months" not in visible and "$299.99" not in visible
+                            matches = matches and "6 months" not in visible and "$299.99" not in visible
                             matches = matches and _in_order(visible, (
-                                "Ultra 30 TB:", "g1.2tb.ai.2months_eft",
+                                "Ultra 30 TB:", "Google AI Pro: 2 months",
                                 "g1.play.2tb.ai.student", "g1.ai.2tb.12months_eft"))
                         if scenario == "pro_review_custom":
-                            matches = matches and "|  g1.2tb.ai.15months_eft" not in visible
-                            matches = matches and "|  g1.2tb.ai.18months_eft" not in visible
+                            matches = matches and _has_offer_row(visible, "12 months", "Google AI Pro")
+                            matches = matches and not _has_offer_row(visible, "15 months", "Google AI Pro")
+                            matches = matches and not _has_offer_row(visible, "18 months", "Google AI Pro")
+                        if name == "31-pro-review-compact":
+                            matches = matches and _has_offer_row(visible, "12 months", "Google AI Pro")
+                        if scenario.startswith("pro_review_") or scenario.startswith("ultra_upgrade_"):
+                            matches = matches and "g1." not in visible
+                        if scenario == "ultra_upgrade_opening":
+                            matches = matches and "Stop scan" not in visible
                         if not matches:
                             found_at = None
                         elif found_at is None:
