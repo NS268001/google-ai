@@ -1,6 +1,6 @@
 # ePlus AI Toolkit — Filipino
 
-<!-- Source README.md git-blob: 42f6c9a1f4ca27bc30e1f98cb58dafc1e52d5eb8 -->
+<!-- Source README.md git-blob: cb16c14d77e838c5e51795dde76e00beca202acf -->
 
 [English](README.md) · [Tiếng Việt](README.vi.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md) · [Bahasa Indonesia](README.id.md) · **Filipino** · [Русский](README.ru.md)
 
@@ -11,8 +11,6 @@ Toolkit sa terminal para sa **Windows, macOS at Linux** upang suriin ang mga alo
 
 > [!CAUTION]
 > Maaaring singilin ngayon ng Google Play ang buong buwanang bayad. Bago magkumpirma sa Android, tingnan ang account, halagang babayaran at petsa ng pag-renew. Ang pagbukas ng payment screen ay hindi patunay ng activation o refund.
-
-**May Pro subscription ka na?** I-click ang **Ultra → Upgrade existing Pro** ([gabay sa upgrade](docs/ultra-upgrade-research.md)) upang i-scan ang aktibong auto-renewing Pro subscription sa Google Play Billing (`CHARGE_FULL_PRICE`) at magbukas ng nasuring upgrade checkout patungong Ultra `20 TB` o `30 TB`. Walang awtomatikong pagpindot sa **Subscribe**; kumpirmahin ang aktuwal na bayarin at pinalawig na **Next charge date** sa Google Play bago mag-subscribe.
 
 ![Pinakabagong dashboard ng ePlus AI Toolkit](images/terminal-ui-overview.png)
 
@@ -194,7 +192,7 @@ Lumalabas ang connection notice kung unavailable sa startup o nadiskonekta haban
 
 ### Controls, Stop at Exit
 
-Habang tumatakbo ang step, naka-lock ang Check Device & Offers, Run at ang pagpili ng step; available pa rin ang log sa **Debug**. **Stop check** (0–1) ay humihiling ng cancellation sa lokal na process tree; maaaring mabigo kung stuck. Pinapatigil ng **Stop scan** (Ultra at Pro tabs) ang read-only scan process (pinapalitan nito ang **Run this step** sa aktibong tab o lumalabas sa **Live Status** kapag lumipat ng tab). Kapag na-approve ang review, magiging **Opening...** ang button at hindi na maaaring itigil ang pagbukas ng checkout. Stop after this step (2–4) ay pumipigil sa kasunod na step at hinahayaang matapos ang kasalukuyan. Exit toolkit/Q ay lalabas kung idle, magre-request ng cancellation sa 0–1 o Ultra/Pro scan, maghihintay kapag nagbubukas ng Ultra/Pro checkout, o maghihintay matapos ang paid step (2–4). D para sa Debug, R para sa napiling advanced mode; Next lamang para sa reviewable outcome sa guided sequence. Hindi binabawi ng Stop o pagsara ng terminal ang transaksyon sa Google Play.
+Habang tumatakbo ang step, naka-lock ang Check Device & Offers, Run at ang pagpili ng step; available pa rin ang log sa **Debug**. **Stop check** (0–1) ay humihiling ng cancellation sa lokal na process tree; maaaring mabigo kung stuck. Pinapatigil ng **Stop scan** (Ultra at Pro tabs) ang read-only scan process (sa **Ultra**, pinapalitan nito ang **Run this step** o lumalabas sa **Live Status** kapag lumipat ng tab; sa **Pro**, nasa **Live Status**). Kapag na-approve ang review, magiging **Opening...** ang button at hindi na maaaring itigil ang pagbukas ng checkout. Stop after this step (2–4) ay pumipigil sa kasunod na step at hinahayaang matapos ang kasalukuyan. Exit toolkit/Q ay lalabas kung idle, magre-request ng cancellation sa 0–1 o Ultra/Pro scan, maghihintay kapag nagbubukas ng Ultra/Pro checkout, o maghihintay matapos ang paid step (2–4). D para sa Debug, R para sa napiling advanced mode; Next lamang para sa reviewable outcome sa guided sequence. Hindi binabawi ng Stop o pagsara ng terminal ang transaksyon sa Google Play.
 
 ## 5. Command-line diagnostics (Windows)
 

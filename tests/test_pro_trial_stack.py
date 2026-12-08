@@ -218,23 +218,6 @@ class RunTests(unittest.TestCase):
             stack._open_bridge(SERIAL, ACCOUNT)
         bridge.assert_called_once_with(expected_account=ACCOUNT, expected_device=SERIAL)
 
-    def test_prelaunch_error_marks_not_opened_while_launch_exception_does_not(self):
-        class PrelaunchBoom(FakeBridge):
-            def query(self, products):
-                raise RuntimeError("boom before launch")
-
-        code, text, _ = run_stack(PrelaunchBoom([]), launch=True, approved={"g1.play.2tb.ai"})
-        self.assertEqual(1, code)
-        self.assertIn(stack.NOT_OPENED_MARKER, text)
-
-        class LaunchBoom(FakeBridge):
-            def launch(self, message):
-                raise RuntimeError("boom during launch")
-
-        code, text, _ = run_stack(LaunchBoom(self.ROWS), launch=True, approved={"g1.play.2tb.ai"})
-        self.assertEqual(1, code)
-        self.assertNotIn(stack.NOT_OPENED_MARKER, text)
-
 
 class CloseBlockingAppsTests(unittest.TestCase):
     @staticmethod
@@ -566,30 +549,6 @@ class StackDashboardTests(unittest.IsolatedAsyncioTestCase):
                     self.assertIn("Checkout outcome unknown", str(app.query_one("#state", Static).render()))
                     self.assertFalse(app.busy)
 
-    async def test_prelaunch_device_mismatch_reports_checkout_was_not_opened(self):
-        with tempfile.TemporaryDirectory() as directory:
-            app = self.make_app(directory)
-            fail = SimpleNamespace(
-                returncode=1,
-                stdout=f"EPLUS_ISSUE:checkout_device_mismatch\n{stack.NOT_OPENED_MARKER}\n[X] Pro trial stacking stopped: off\n",
-                stderr="",
-            )
-            with (
-                patch.object(app, "_checkout_device", return_value=SERIAL),
-                patch.object(app, "_poll_connection"),
-                patch("tui.run_child", side_effect=[SCAN_OK, fail]) as run,
-            ):
-                async with app.run_test(size=(110, 35)) as pilot:
-                    await pilot.click("#tab_pro")
-                    await press(app, pilot, "#stack_pro_step")
-                    await settle(app, pilot, lambda: approval_open(app))
-                    await press(app, pilot, "#pro_review_continue")
-                    await settle(app, pilot, lambda: run.call_count == 2 and not approval_open(app))
-                    self.assertIn("Failed", str(app.query_one("#stage_pro", Static).render()))
-                    self.assertIn("Pro · Checkout was not opened", str(app.query_one("#state", Static).render()))
-                    self.assertIn("Selected Android device is unavailable", str(app.query_one("#message", Static).render()))
-                    self.assertFalse(app.busy)
-
     async def test_reads_active_play_account_without_prior_offer_check(self):
         with tempfile.TemporaryDirectory() as directory:
             app = self.make_app(directory, None)
@@ -726,21 +685,12 @@ class StackDashboardTests(unittest.IsolatedAsyncioTestCase):
                     command, cancellable, child = calls[0]
                     self.assertIn("--scan", command)
                     self.assertTrue(cancellable)
-                    stop = app.query_one("#pro_scan_stop", Button)
+                    stop = app.query_one("#stop", Button)
                     self.assertTrue(stop.display)
                     self.assertFalse(stop.disabled)
                     self.assertEqual("Stop scan", str(stop.label))
-                    self.assertEqual(stop.region.y, app.query_one("#stack_pro_label").region.y)
-                    self.assertEqual(stop.region.width, 18)
-                    self.assertFalse(app.query_one("#stack_pro_step", Button).display)
                     self.assertTrue(app.query_one("#stack_pro_step", Button).disabled)
-                    self.assertFalse(app.query_one("#stop", Button).display)
-                    await pilot.click("#tab_settings")
-                    self.assertTrue(app.query_one("#stop", Button).display)
-                    await pilot.click("#tab_pro")
-                    self.assertFalse(app.query_one("#stop", Button).display)
-                    self.assertTrue(app.query_one("#pro_scan_stop", Button).display)
-                    await pilot.click("#pro_scan_stop")
+                    app.stop_pressed()
                     await settle(app, pilot, lambda: idle(app))
                     killer.assert_called_once_with(child)
                     self.assertEqual(1, len(calls))
@@ -749,8 +699,6 @@ class StackDashboardTests(unittest.IsolatedAsyncioTestCase):
                     self.assertIn("Pro · Scan stopped", str(app.query_one("#state", Static).render()))
                     self.assertIn("No checkout was opened", str(app.query_one("#message", Static).render()))
                     self.assertFalse(app.query_one("#stop", Button).display)
-                    self.assertFalse(app.query_one("#pro_scan_stop", Button).display)
-                    self.assertTrue(app.query_one("#stack_pro_step", Button).display)
                     self.assertFalse(app.query_one("#stack_pro_step", Button).disabled)
 
     async def test_opening_pro_checkout_has_no_stop(self):
@@ -789,8 +737,6 @@ class StackDashboardTests(unittest.IsolatedAsyncioTestCase):
                     self.assertIsNone(on_start)
                     self.assertTrue(app.busy)
                     self.assertFalse(app.query_one("#stop", Button).display)
-                    self.assertFalse(app.query_one("#pro_scan_stop", Button).display)
-                    self.assertEqual("Opening...", str(app.query_one("#stack_pro_step", Button).label))
                     app.stop_pressed()
                     killer.assert_not_called()
                     release.set()

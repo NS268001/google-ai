@@ -1,6 +1,6 @@
 # ePlus AI Toolkit — 日本語
 
-<!-- Source README.md git-blob: 42f6c9a1f4ca27bc30e1f98cb58dafc1e52d5eb8 -->
+<!-- Source README.md git-blob: cb16c14d77e838c5e51795dde76e00beca202acf -->
 
 [English](README.md) · [Tiếng Việt](README.vi.md) · [简体中文](README.zh-CN.md) · **日本語** · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md) · [Bahasa Indonesia](README.id.md) · [Filipino](README.fil.md) · [Русский](README.ru.md)
 
@@ -13,8 +13,6 @@
 
 > [!CAUTION]
 > Google Play で月額料金の全額が当日請求される場合があります。Android で確定する前に、アカウント、請求額、次回更新日を確認してください。決済画面が開いただけでは、契約の成立や返金は確認できません。
-
-**すでに Pro を契約していますか？** **Ultra → Upgrade existing Pro**（[アップグレードガイド](docs/ultra-upgrade-research.md)）をクリックすると、Google Play Billing（`CHARGE_FULL_PRICE`）経由で自動更新中の Pro サブスクリプションをスキャンし、確認後に Ultra `20 TB` または `30 TB` へのアップグレード決済画面を開けます。**Subscribe** の自動タップは行われません。確定前に Google Play 上で実際の請求額と延長後の **Next charge date** をご確認ください。
 
 ![ePlus AI Toolkit の画面](images/terminal-ui-overview.png)
 
@@ -187,7 +185,7 @@ Step 2、3、4 は個別に実行できます。Step 3 には選択した Play �
 
 TUI では**購入ステップごとに明示的な承認**が必要です。チェックアウトを送信した旨が表示されても、[Google Play の定期購入](https://play.google.com/store/account/subscriptions)で現在の契約、料金、更新日を確認してください。実際に変更を確認した場合のみ **Verified in Google Play → Next** を選びます。ツール単体では契約成立を証明できません。
 
-**Stop / Exit：**Step 0〜1 の **Stop check** はローカル処理の中止を要求します。Ultra/Pro の読み取り専用スキャン中は **Stop scan** でスキャンプロセスを終了できます（表示中のタブでは **Run this step** が **Stop scan** に変わり、別タブへ移ると **Live Status** に表示されます）。承認後に決済画面を開く段階ではボタンが **Opening...** に変わり、途中停止できません。Step 2〜4 の **Stop after this step** は後続ステップを止めますが、**処理中の決済を強制終了しません**。Ultra/Pro の決済起動中や Step 2〜4 の決済中の **Q / Exit** は現在の処理終了後に終了します。**D** は詳細ログ、**R** は現在のタブの操作を実行します。
+**Stop / Exit：**Step 0〜1 の **Stop check** はローカル処理の中止を要求します。Ultra/Pro の読み取り専用スキャン中は **Stop scan** でスキャンプロセスを終了できます（**Ultra** ではプラン行の **Run this step** が **Stop scan** に変わり、別タブへ移ると **Live Status** に表示されます。**Pro** では **Live Status** に表示されます）。承認後に決済画面を開く段階ではボタンが **Opening...** に変わり、途中停止できません。Step 2〜4 の **Stop after this step** は後続ステップを止めますが、**処理中の決済を強制終了しません**。Ultra/Pro の決済起動中や Step 2〜4 の決済中の **Q / Exit** は現在の処理終了後に終了します。**D** は詳細ログ、**R** は現在のタブの操作を実行します。
 
 ### 端末情報、アカウント、履歴
 

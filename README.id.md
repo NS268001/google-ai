@@ -1,6 +1,6 @@
 # ePlus AI Toolkit — Bahasa Indonesia
 
-<!-- Source README.md git-blob: 42f6c9a1f4ca27bc30e1f98cb58dafc1e52d5eb8 -->
+<!-- Source README.md git-blob: cb16c14d77e838c5e51795dde76e00beca202acf -->
 
 [English](README.md) · [Tiếng Việt](README.vi.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md) · **Bahasa Indonesia** · [Filipino](README.fil.md) · [Русский](README.ru.md)
 
@@ -11,8 +11,6 @@ Toolkit terminal untuk **Windows, macOS dan Linux** guna memeriksa penawaran Goo
 
 > [!CAUTION]
 > Google Play dapat menagih biaya bulanan penuh hari ini. Sebelum mengonfirmasi di Android, periksa akun, jumlah tagihan, dan tanggal perpanjangan. Munculnya layar pembayaran belum memastikan aktivasi atau pengembalian dana.
-
-**Sudah berlangganan Pro?** Klik **Ultra → Upgrade existing Pro** ([panduan upgrade](docs/ultra-upgrade-research.md)) untuk memindai langganan Pro aktif yang masih perpanjangan otomatis lewat Google Play Billing (`CHARGE_FULL_PRICE`) dan membuka layar checkout upgrade yang telah ditinjau ke Ultra `20 TB` atau `30 TB`. Tidak ada ketukan **Subscribe** otomatis; pastikan tagihan sebenarnya serta tanggal **Next charge date** yang diperpanjang di Google Play sebelum berlangganan.
 
 ![Dasbor awal ePlus AI Toolkit](images/terminal-ui-overview.png)
 
@@ -194,7 +192,7 @@ Pemberitahuan koneksi muncul jika Android tidak tersedia saat mulai atau terputu
 
 ### Kontrol, Stop dan Exit
 
-Saat langkah berjalan, Check Device & Offers, Run dan pemilih langkah terkunci; log **Debug** tetap dapat dibuka. **Stop check** (0–1) meminta pembatalan proses lokal; bisa gagal jika proses macet. **Stop scan** (tab Ultra dan Pro) menghentikan proses pemindaian hanya-baca (**Stop scan** menggantikan **Run this step** di tab aktif, atau muncul di **Live Status** saat pindah tab). Setelah tinjauan disetujui, tombol menampilkan **Opening...** dan pembukaan pembayaran tidak dapat dihentikan. Stop after this step (2–4) mencegah langkah berikut dan membiarkan transaksi saat ini selesai. Exit toolkit/Q keluar saat menganggur, meminta pembatalan 0–1 atau pemindaian Ultra/Pro, menunggu saat checkout Ultra/Pro sedang dibuka, atau antre keluar setelah langkah berbayar 2–4. D membuka detail teknis, R memakai mode terpilih; Next hanya tersedia untuk hasil yang dapat ditinjau dalam urutan terpandu. Stop atau penutupan terminal tidak membatalkan transaksi Google Play yang sudah terjadi.
+Saat langkah berjalan, Check Device & Offers, Run dan pemilih langkah terkunci; log **Debug** tetap dapat dibuka. **Stop check** (0–1) meminta pembatalan proses lokal; bisa gagal jika proses macet. **Stop scan** (tab Ultra dan Pro) menghentikan proses pemindaian hanya-baca (di **Ultra**, menggantikan **Run this step** atau muncul di **Live Status** saat pindah tab; di **Pro**, muncul di **Live Status**). Setelah tinjauan disetujui, tombol menampilkan **Opening...** dan pembukaan pembayaran tidak dapat dihentikan. Stop after this step (2–4) mencegah langkah berikut dan membiarkan transaksi saat ini selesai. Exit toolkit/Q keluar saat menganggur, meminta pembatalan 0–1 atau pemindaian Ultra/Pro, menunggu saat checkout Ultra/Pro sedang dibuka, atau antre keluar setelah langkah berbayar 2–4. D membuka detail teknis, R memakai mode terpilih; Next hanya tersedia untuk hasil yang dapat ditinjau dalam urutan terpandu. Stop atau penutupan terminal tidak membatalkan transaksi Google Play yang sudah terjadi.
 
 ## 5. Diagnostik baris perintah (Windows)
 
