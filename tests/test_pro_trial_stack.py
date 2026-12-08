@@ -489,7 +489,7 @@ class StackDashboardTests(unittest.IsolatedAsyncioTestCase):
                     choices.deselect(1)
                     await pilot.pause()
                     self.assertIn("1 observed offer(s) shown.", str(app.screen.query_one("#pro_review_count", Static).render()))
-                    self.assertNotIn("6months", str(app.screen.query_one("#pro_review_rows", Static).render()))
+                    self.assertNotIn("6 months", str(app.screen.query_one("#pro_review_rows", Static).render()))
                     choices.deselect(0)
                     await pilot.pause()
                     self.assertIn("No offers selected.", str(app.screen.query_one("#pro_review_rows", Static).render()))
@@ -549,8 +549,10 @@ class StackDashboardTests(unittest.IsolatedAsyncioTestCase):
                     self.assertIn("1 observed offer(s) shown. (1 active in Play skipped)",
                                   str(app.screen.query_one("#pro_review_count", Static).render()))
                     table_text = str(app.screen.query_one("#pro_review_rows", Static).render())
-                    self.assertIn("Product SKU", table_text)
-                    self.assertIn("g1.2tb.ai.6months_eft", table_text)
+                    self.assertIn("Plan", table_text)
+                    self.assertIn("Google AI Pro", table_text)
+                    self.assertIn("6 months", table_text)
+                    self.assertNotIn("g1.2tb.ai.6months_eft", table_text)
                     self.assertFalse(app.screen.query_one("#pro_review_bulk").display)
                     mode = app.screen.query_one("#pro_review_mode", Select)
                     mode.value = "custom"
@@ -590,11 +592,43 @@ class StackDashboardTests(unittest.IsolatedAsyncioTestCase):
                         self.assertGreater(len(lines), 4)
                         self.assertLessEqual(max(len(line) for line in lines), rows_widget.region.size.width)
                         self.assertEqual(len(lines), rows_widget.region.size.height)
-                        self.assertIn("g1.gemini.2tb.12months_eft", table_text)
+                        self.assertIn("Google AI Pro", table_text)
+                        self.assertNotIn("g1.gemini.2tb.12months_eft", table_text)
                         self.assertIn("12 months (1 year)", table_text)
                         self.assertIn("15m warn", table_text)
                         if size == (90, 20):
                             self.assertGreaterEqual(app.screen.query_one("#pro_review_scroll").region.size.height, 5)
+
+    async def test_duplicate_plan_labels_keep_sku_identity_across_filters(self):
+        from sku_catalog import CATALOG
+        from textual.widgets import Select, SelectionList
+        first, second = CATALOG.pro_trial_products[:2]
+        rows = [
+            {"product": first, "label": "12 months", "offer": "fixture-a"},
+            {"product": second, "label": "12 months", "offer": "fixture-b"},
+        ]
+        for size in ((90, 20), (110, 35)):
+            with self.subTest(size=size), tempfile.TemporaryDirectory() as directory:
+                app = self.make_app(directory)
+                selected = []
+                with patch.object(app, "_poll_connection"):
+                    async with app.run_test(size=size) as pilot:
+                        screen = ProOfferReview(rows)
+                        app.push_screen(screen, selected.append)
+                        await pilot.pause()
+                        table = str(screen.query_one("#pro_review_rows", Static).render())
+                        self.assertIn(first, table)
+                        self.assertIn(second, table)
+                        screen.query_one("#pro_review_mode", Select).value = "custom"
+                        await pilot.pause()
+                        screen.query_one("#pro_review_custom", SelectionList).deselect(0)
+                        await pilot.pause()
+                        table = str(screen.query_one("#pro_review_rows", Static).render())
+                        self.assertNotIn(first, table)
+                        self.assertIn(second, table)
+                        await pilot.click("#pro_review_continue")
+                        await pilot.pause()
+                        self.assertEqual(selected, [[second]])
 
     async def test_profile_callback_does_not_leave_stale_scanning_state(self):
         with tempfile.TemporaryDirectory() as directory:
