@@ -150,6 +150,8 @@ The `main` branch is the stable entrypoint for Linux. The launcher opens the das
 
 ## Choose a plan — Ultra or Pro
 
+**Already subscribed to Pro?** Use **Ultra → Upgrade existing Pro** for the [official upgrade checklist](docs/ultra-upgrade-research.md). It does not scan or initiate a purchase; check the actual price, eligibility and renewal date in Google One.
+
 The dashboard has **Settings**, **Ultra** and **Pro** tabs. By default, **Ultra** offers a one-shot bundle scan and paid checkout using the plan dropdown (`Ultra 30 TB · g1.ai.pro` or `Ultra 20 TB · g1.20tb.v2`) and **Run this step**, while **Legacy steps  +** reveals the guarded three-step Plan A workflow ([Ultra one-shot bundle guide](docs/ultra-bundle-checkout.md)). The **Pro** tab (`Scan and review Pro offers`) scans zero-price Pro trial offers and displays selection controls; Continue requests an Android checkout, without guaranteeing success.
 
 In **Legacy steps  +**, **Run this step** runs the selected step. When the dashboard starts in guided mode, the same button reads **Start sequence**. Each subsequent paid step requires separate approval.
