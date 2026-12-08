@@ -661,7 +661,7 @@ class GoogleAITUI(App[None]):
         border: none; padding: 0; color: #59e2ee; text-style: underline;
     }
     #welcome_panel #advanced_toggle {
-        display: block; width: auto; min-width: 0; height: 1; min-height: 1;
+        display: block; width: 22; min-width: 22; height: 1; min-height: 1;
         border: none; padding: 0; color: #59e2ee; text-style: underline;
     }
     #progress { display: none; }
