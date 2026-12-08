@@ -90,8 +90,8 @@ CASES = [
      ("Google accounts on this device", "Toolkit target account", "pr***e@example.invalid",
       "Remove account in Android", "Use selected account", "Switch Play & One")),
     ("36-ultra-upgrade-review", "ultra_upgrade_review", 120, 42,
-     ("Review Pro", "Active Pro subscription to replace", "Target Ultra plan", "Replacement mode",
-      "CHARGE_FULL_PRICE (5)", "g1.2tb.ai.subs_variant", "Cancel", "Continue")),
+     ("Review Pro", "Active Pro subscription to replace", "Target Ultra plan", "Upgrade method",
+      "Pay full price today (Default)", "g1.2tb.ai.subs_variant", "Cancel", "Continue")),
 ]
 
 
