@@ -2126,6 +2126,27 @@ class TextualSmokeTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(runner.call_args.args[5], products["20 TB"])
                     self.assertTrue(picker.disabled)
 
+    async def test_existing_pro_upgrade_guide_is_read_only(self):
+        from textual.widgets import Link
+        from tui import GoogleAITUI, UltraUpgradeGuide
+
+        with tempfile.TemporaryDirectory() as directory:
+            app = GoogleAITUI(repo=Path(directory))
+            with patch.object(app, "run_ultra_checkout") as checkout:
+                async with app.run_test(size=(110, 35)) as pilot:
+                    await pilot.click("#tab_ultra")
+                    await pilot.pause()
+                    self.assertTrue(await pilot.click("#upgrade_existing"))
+                    await pilot.pause()
+                    self.assertIsInstance(app.screen, UltraUpgradeGuide)
+                    self.assertIsInstance(app.screen.query_one("#upgrade_inspect_link"), Link)
+                    self.assertIsInstance(app.screen.query_one("#upgrade_plans_link"), Link)
+                    await pilot.click("#upgrade_guide_close")
+                    await pilot.pause()
+                    self.assertNotIsInstance(app.screen, UltraUpgradeGuide)
+                    self.assertTrue(app.query_one("#ultra_direct_row").display)
+                    checkout.assert_not_called()
+
     async def test_advanced_controls_are_explicitly_opt_in(self):
         from textual.widgets import Button
         from tui import GoogleAITUI
