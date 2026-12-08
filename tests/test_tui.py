@@ -2156,7 +2156,7 @@ class TextualSmokeTests(unittest.IsolatedAsyncioTestCase):
                     products = CATALOG.ultra_monthly_products
                     self.assertEqual(picker.value, products["30 TB"])
                     self.assertEqual(picker._options, [
-                        (f"Ultra {label} · {sku}", sku) for label, sku in products.items()
+                        (f"Google AI Ultra · {label}", sku) for label, sku in products.items()
                     ])
                     picker.value = products["20 TB"]
                     await pilot.pause()
@@ -2260,7 +2260,10 @@ class TextualSmokeTests(unittest.IsolatedAsyncioTestCase):
                         screen.query_one("#pro_ultra_target", Select).value = "g1.20tb.v2"
                         await pilot.pause()
                         summary = str(screen.query_one("#pro_ultra_summary", Static).render())
-                        self.assertIn("g1.2tb.ai.12months_eft", summary)
+                        self.assertIn("Existing Pro: Google AI Pro", summary)
+                        self.assertIn("Google AI Ultra · 20 TB", summary)
+                        self.assertNotIn("g1.2tb.ai.12months_eft", summary)
+                        self.assertNotIn("g1.20tb.v2", summary)
                         self.assertIn("$99.99", summary)
                         for btn_id in ("#pro_ultra_cancel", "#pro_ultra_continue"):
                             btn = screen.query_one(btn_id, Button)
