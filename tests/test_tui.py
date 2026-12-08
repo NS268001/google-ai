@@ -3057,6 +3057,78 @@ class TextualSmokeTests(unittest.IsolatedAsyncioTestCase):
                     self.assertIsInstance(app.screen, Approval)
                     run.assert_not_called()
 
+    async def test_account_picker_switch_play_and_one_layout_and_states(self):
+        from textual.widgets import Button, Select, Static
+        from tui import AccountPicker, GoogleAITUI
+
+        for size in ((58, 20), (90, 20), (110, 35)):
+            with self.subTest(size=size), tempfile.TemporaryDirectory() as directory:
+                app = GoogleAITUI(repo=Path(directory))
+                app.windows_mode = True
+                async with app.run_test(size=size) as pilot:
+                    app._offer_check_ready = True
+                    app._offer_ready_account = "first@example.com"
+                    app._selected_account = "second@example.com"
+                    with patch("tui.sys.platform", "win32"):
+                        app._account_candidates_loaded(
+                            ["first@example.com", "second@example.com"], "emulator-5554",
+                        )
+                    await pilot.pause()
+                    self.assertIsInstance(app.screen, AccountPicker)
+                    picker = app.screen
+                    card = picker.query_one("#account_picker")
+                    self.assertLessEqual(card.region.right, size[0])
+                    self.assertLessEqual(card.region.bottom, size[1])
+                    self.assertEqual(picker.query_one("#account_choice", Select).value, "second@example.com")
+                    for selector in ("#account_remove", "#account_cancel", "#account_accept", "#account_switch"):
+                        btn = picker.query_one(selector, Button)
+                        self.assertGreaterEqual(btn.region.height, 1)
+                        self.assertLessEqual(btn.region.bottom, card.region.bottom)
+
+                    # Failure keeps modal open and surfaces masked error without losing controls.
+                    with patch.object(
+                        app, "_account_runtime_value",
+                        return_value=json.dumps({"status": "google_one_target_not_found"}),
+                    ) as lookup:
+                        self.assertTrue(await pilot.click("#account_switch"))
+                        await app.workers.wait_for_complete()
+                    await pilot.pause()
+                    lookup.assert_called_once_with(
+                        "switch-play-accounts", "emulator-5554", account="second@example.com", timeout=90,
+                    )
+                    self.assertIs(app.screen, picker)
+                    status_box = picker.query_one("#account_switch_status", Static)
+                    self.assertTrue(status_box.display)
+                    rendered = str(status_box.render())
+                    self.assertNotIn("second@example.com", rendered)
+                    self.assertIn("Google One", rendered)
+                    self.assertFalse(picker.query_one("#account_switch", Button).disabled)
+
+                    # Successful switch updates TUI target while keeping offer verification reset.
+                    with patch.object(
+                        app, "_account_runtime_value",
+                        return_value=json.dumps({
+                            "status": "ready",
+                            "account": "first@example.com",
+                            "serial": "emulator-5554",
+                            "play": "switched",
+                            "google_one": "switched",
+                            "multi_account": True,
+                        }),
+                    ):
+                        picker.query_one("#account_choice", Select).value = "first@example.com"
+                        self.assertTrue(await pilot.click("#account_switch"))
+                        await app.workers.wait_for_complete()
+                    await pilot.pause()
+                    self.assertIsNot(app.screen, picker)
+                    self.assertEqual(app._selected_account, "first@example.com")
+                    self.assertFalse(app._offer_check_ready)
+                    self.assertIsNone(app._offer_ready_account)
+                    account_text = str(app.query_one("#account", Static).render())
+                    self.assertIn("Play & One switched", account_text)
+                    self.assertNotIn("first@example.com", account_text)
+                    self.assertIn("Play Store & Google One switched", str(app.query_one("#state", Static).render()))
+
 
 if __name__ == "__main__":
     unittest.main()

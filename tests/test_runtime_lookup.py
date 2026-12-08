@@ -215,6 +215,51 @@ class RuntimeLookupTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             module.main(["play-account"])
 
+    def test_switch_play_accounts_validates_device_and_account_fail_closed(self):
+        import ultra0
+
+        for args in ([], ["--account", "not-an-email"], ["--account", "ok@example.com", "--serial", "bad serial"]):
+            with self.subTest(args=args), patch.object(module, "resolve_value") as lookup:
+                with self.assertRaises(SystemExit):
+                    module.main(["switch-play-accounts", *args])
+                lookup.assert_not_called()
+
+        with patch("ultra0.switch_play_and_google_one") as switcher:
+            self.assertEqual(json.loads(module.resolve_value("switch-play-accounts", account="bad")), {
+                "status": "invalid_account",
+            })
+        switcher.assert_not_called()
+
+        with patch("device_diagnostics.locate_adb", return_value="adb"), \
+             patch("device_selector.online_serials", return_value=["emulator-5554"]), \
+             patch("device_selector.adb_command", return_value=subprocess.CompletedProcess(
+                 [], 0, "eplus-adb-check\n", "")), \
+             patch.object(ultra0, "ADB"), patch.object(ultra0, "SERIAL"), \
+             patch.object(ultra0, "switch_play_and_google_one", return_value={
+                 "status": "ready", "account": "second@example.com",
+                 "play": "switched", "google_one": "switched", "multi_account": True,
+             }) as switcher:
+            payload = json.loads(module.resolve_value("switch-play-accounts", account="Second@example.com"))
+        switcher.assert_called_once_with("second@example.com")
+        self.assertEqual(payload, {
+            "status": "ready",
+            "account": "second@example.com",
+            "play": "switched",
+            "google_one": "switched",
+            "multi_account": True,
+            "serial": "emulator-5554",
+        })
+
+        with patch("device_diagnostics.locate_adb", return_value="adb"), \
+             patch("device_selector.online_serials", return_value=["emulator-5554"]), \
+             patch("device_selector.adb_command", return_value=subprocess.CompletedProcess(
+                 [], 0, "eplus-adb-check\n", "")), \
+             patch.object(ultra0, "ADB"), patch.object(ultra0, "SERIAL"), \
+             patch.object(ultra0, "switch_play_and_google_one", side_effect=ultra0.UICaptureError):
+            self.assertEqual(json.loads(module.resolve_value(
+                "switch-play-accounts", "emulator-5554", account="second@example.com",
+            )), {"status": "ui_capture_failed"})
+
 
 if __name__ == "__main__":
     unittest.main()

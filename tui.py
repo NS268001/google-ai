@@ -572,9 +572,10 @@ class AccountPicker(ModalScreen[object]):
     """Choose a target account or switch Android Play and Google One profiles."""
     CSS = """
     AccountPicker { align: center middle; background: #071526 80%; }
-    #account_picker { width: 78; max-width: 96%; height: auto; max-height: 92%; padding: 1 2;
+    #account_picker { width: 78; max-width: 96%; height: 94%; max-height: 24; padding: 1 2;
                       background: #15243a; border: round #3d6383; }
-    #account_picker_scroll { width: 100%; height: auto; max-height: 1fr; }
+    AccountPicker.empty #account_picker { max-height: 15; }
+    #account_picker_scroll { width: 100%; height: 1fr; min-height: 2; overflow-y: auto; }
     #account_picker_current { color: #b7d7f0; margin-bottom: 1; }
     #account_picker_hint { color: #9fc0db; margin-bottom: 1; }
     #account_choice { width: 100%; }
@@ -583,7 +584,7 @@ class AccountPicker(ModalScreen[object]):
     #account_switch_status.error { border-left: outer #d97373; color: #ffd4d4; }
     #account_remove { width: 100%; margin-top: 1; height: 3; min-height: 1;
                       background: #1a2d44; border: round #476885; }
-    #account_picker_actions { width: 100%; height: auto; margin-top: 1; }
+    #account_picker_actions { width: 100%; height: auto; dock: bottom; margin-top: 1; }
     #account_picker_actions Button { width: 1fr; min-width: 0; margin-right: 1; }
     #account_picker_actions Button.last { margin-right: 0; }
     AccountPicker.compact #account_picker { padding: 0 2; }
@@ -635,13 +636,13 @@ class AccountPicker(ModalScreen[object]):
                 if self.options:
                     if self.can_switch:
                         hint = (
-                            "Switch Play & One changes the active profile in Play Store and Google One on Android. "
-                            "Use selected account sets the toolkit filter only."
+                            "Switch Play & One changes Play Store and Google One on Android. "
+                            "Use selected sets toolkit filter only."
                         )
                         if len(self.options) > 1:
                             hint += (
-                                " Note: on multi-account devices, Play Billing can stay bound to the account that "
-                                "installed Google One; remove extra accounts or reinstall Google One under the target account."
+                                " Multi-account tip: Play Billing may stay bound to the installer account; "
+                                "keep one account or reinstall Google One under target."
                             )
                     else:
                         hint = "Select the matching profile in Google Play and run Check Device & Offers to verify."
@@ -672,6 +673,7 @@ class AccountPicker(ModalScreen[object]):
                                      variant="primary", classes="last")
 
     def on_mount(self) -> None:
+        self.set_class(not self.options, "empty")
         self.set_interval(1, self._update_switch_time)
 
     def on_resize(self, event) -> None:
