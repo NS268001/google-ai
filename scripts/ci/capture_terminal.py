@@ -7,6 +7,7 @@ import codecs
 import fcntl
 import os
 import pty
+import re
 import select
 import signal
 import struct
@@ -75,10 +76,10 @@ CASES = [
      ("Exclude 15-Month Offer", "2 observed offer(s) shown.", "g1.2tb.ai.12months_eft",
       "g1.2tb.ai.18months_eft", "Continue", "Cancel")),
     ("30-pro-review-custom", "pro_review_custom", 120, 42,
-     ("Custom Selection", "1 observed offer(s) shown.", "12 months  |  g1.2tb.ai.12months_eft", "Continue", "Cancel")),
+     ("Custom Selection", "1 observed offer(s) shown.", "g1.2tb.ai.12months_eft", "Continue", "Cancel")),
     ("31-pro-review-compact", "pro_review_all", 90, 20,
      ("Offer Selection", "All Offers (Default)", "3 observed offer(s) shown.",
-      "12 months  |  g1.2tb.ai.12months_eft", "Continue", "Cancel")),
+      "g1.2tb.ai.12months_eft", "Continue", "Cancel")),
     ("33-ultra-review", "ultra_review", 120, 42,
      ("Review Ultra checkout (paid)", "Refunds are not guaranteed", "Pro free trials in this checkout (3",
       "g1.2tb.ai.2months_eft", "g1.play.2tb.ai.student", "g1.ai.2tb.12months_eft",
@@ -97,6 +98,12 @@ CASES = [
 def _in_order(visible, labels):
     positions = [visible.find(label) for label in labels]
     return all(p >= 0 for p in positions) and positions == sorted(positions)
+
+
+def _has_offer_row(visible, period, product):
+    # Match the rendered Rich table row, not the Custom Selection list.
+    pattern = rf"│\s*\d+\s*│\s*{re.escape(period)}\s*│\s*{re.escape(product)}\s*│"
+    return any(re.search(pattern, line) for line in visible.splitlines())
 
 
 def main():
@@ -166,8 +173,11 @@ def main():
                                 "Ultra 30 TB:", "g1.2tb.ai.2months_eft",
                                 "g1.play.2tb.ai.student", "g1.ai.2tb.12months_eft"))
                         if scenario == "pro_review_custom":
-                            matches = matches and "|  g1.2tb.ai.15months_eft" not in visible
-                            matches = matches and "|  g1.2tb.ai.18months_eft" not in visible
+                            matches = matches and _has_offer_row(visible, "12 months", "g1.2tb.ai.12months_eft")
+                            matches = matches and not _has_offer_row(visible, "15 months", "g1.2tb.ai.15months_eft")
+                            matches = matches and not _has_offer_row(visible, "18 months", "g1.2tb.ai.18months_eft")
+                        if name == "31-pro-review-compact":
+                            matches = matches and _has_offer_row(visible, "12 months", "g1.2tb.ai.12months_eft")
                         if not matches:
                             found_at = None
                         elif found_at is None:
