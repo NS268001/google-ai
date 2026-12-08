@@ -33,6 +33,7 @@ from textual.screen import ModalScreen
 from textual.widgets import Button, Input, Link, RichLog, Select, SelectionList, Static
 
 from offer_discovery import parse_step1, offer_details
+from sku_catalog import adaptive_plan_labels, display_plan_name
 from tui_core import STAGES, Outcome, UpdateStatus, check_toolkit_update, toolkit_build, \
     command_for_step, mask_email, account_picker_options, redact_diagnostic, \
     needs_setup, outcome_for_stage, read_fresh_report, cli_issue_outcome, \
@@ -220,11 +221,17 @@ class ProOfferReview(ModalScreen[list[str] | None]):
         super().__init__()
         self.trials = trials
         self.partial = partial
+        labels = adaptive_plan_labels([
+            (display_plan_name(item["product"]), item["label"], item["product"],
+             item.get("base_plan_id", ""), item.get("offer", ""))
+            for item in trials
+        ])
+        # Filtering returns the original rows, so labels remain stable across modes.
+        self._plan_labels = dict(zip(map(id, trials), labels))
 
-    @staticmethod
-    def _choice_label(item: dict) -> str:
+    def _choice_label(self, item: dict) -> str:
         suffix = " · Active in Play" if item.get("active") else ""
-        return f"{item['product']:<26} {item['label']}{suffix}"
+        return f"{self._plan_labels[id(item)]} · {item['label']}{suffix}"
 
     def _offer_table(self, rows: list[dict]) -> Text:
         if not rows:
@@ -232,21 +239,13 @@ class ProOfferReview(ModalScreen[list[str] | None]):
         app_width = self.app.size.width if self.is_mounted and self.app.size.width else 96
         card_width = min(96, max(54, int(app_width * 0.98)))
         avail = max(48, card_width - 6)
-        idx_w = max(1, len(str(len(rows))))
-        period_w = max(6, max(len(str(item.get("label") or "unknown")) for item in rows))
-        sku_w = max(11, max(len(item["product"]) for item in rows))
-        offer_budget = avail - (16 + idx_w + period_w + sku_w + 8)
-        show_offer = offer_budget >= 6
         table = Table(
             box=box.ROUNDED, expand=True, padding=(0, 1),
             border_style="#385873", header_style="bold #8edff1",
         )
         table.add_column("#", justify="right", style="#7ea4c4", no_wrap=True)
         table.add_column("Period", style="#e6f1fa", no_wrap=True)
-        table.add_column("Product SKU", style="#ffffff", no_wrap=True)
-        if show_offer:
-            offer_max = min(16, offer_budget)
-            table.add_column("Offer", style="#9ecce8", overflow="ellipsis", max_width=offer_max, no_wrap=True)
+        table.add_column("Plan", style="#ffffff", overflow="fold")
         table.add_column("Note", no_wrap=True)
         for idx, item in enumerate(rows, 1):
             if item.get("active"):
@@ -258,10 +257,8 @@ class ProOfferReview(ModalScreen[list[str] | None]):
             cells: list[object] = [
                 str(idx),
                 str(item.get("label") or "unknown"),
-                item["product"],
+                self._plan_labels[id(item)],
             ]
-            if show_offer:
-                cells.append(str(item.get("offer") or "—"))
             cells.append(note)
             table.add_row(*cells)
         buf = io.StringIO()
@@ -420,18 +417,31 @@ class ProToUltraReview(ModalScreen[tuple[str, str, str, int] | None]):
         self.play_store_warning = scan_data.get("play_store_warning", "")
         offer_products = [u["product"] for u in self.ultra_offers]
         self.default_target = preferred_product if preferred_product in offer_products else offer_products[0]
+        sources = self.eligible_sources + self.ineligible_sources
+        source_labels = adaptive_plan_labels([
+            (", ".join(display_plan_name(p) for p in row["products"]),
+             row.get("purchased_at", ""), ", ".join(row["products"]), "", "")
+            for row in sources
+        ])
+        self._source_labels = dict(zip(map(id, sources), source_labels))
+        target_labels = adaptive_plan_labels([
+            (display_plan_name(row["product"]), row["phases"][0]["formatted"],
+             row["product"], row.get("base_plan_id", ""), row.get("offer", ""))
+            for row in self.ultra_offers
+        ])
+        self._target_labels = dict(zip(map(id, self.ultra_offers), target_labels))
 
     def compose(self) -> ComposeResult:
         source_options = [
             (
-                ", ".join(row["products"]) + (f" ({row['purchased_at']})" if row.get("purchased_at") else ""),
+                self._source_labels[id(row)] + (f" ({row['purchased_at']})" if row.get("purchased_at") else ""),
                 row["source_product"],
             )
             for row in self.eligible_sources
         ]
         target_options = [
             (
-                f"Ultra {row['label']} ({row['product']}) · {row['phases'][0]['formatted']} / mo",
+                f"{self._target_labels[id(row)]} · {row['phases'][0]['formatted']} / mo",
                 row["product"],
             )
             for row in self.ultra_offers
@@ -479,16 +489,18 @@ class ProToUltraReview(ModalScreen[tuple[str, str, str, int] | None]):
         summary = self.query_one("#pro_ultra_summary", Static)
         if choice is None:
             continue_button.disabled = True
-            summary.update("Select an eligible Pro subscription, target Ultra plan and replacement mode.")
+            summary.update("Select an eligible Pro subscription, target Ultra plan and upgrade method.")
             return
         source, ultra, mode = choice
         continue_button.disabled = False
         text = upgrade_review_text(
             source, ultra, self.account, play_store_warning=self.play_store_warning,
-            replacement_mode=mode,
+            replacement_mode=mode, source_label=self._source_labels[id(source)],
+            target_label=self._target_labels[id(ultra)],
         )
         if self.ineligible_sources:
-            skipped = ", ".join(s["source_product"] for s in self.ineligible_sources)
+            skipped = ", ".join(self._source_labels[id(s)] + (f" ({s['purchased_at']})" if s.get("purchased_at") else "")
+                                for s in self.ineligible_sources)
             text += f"\nSkipped non-upgradable subscription(s): {skipped}"
         summary.update(text)
 
@@ -1221,7 +1233,7 @@ class GoogleAITUI(App[None]):
                         yield Static("Paid Ultra · Full price may be charged. Refunds are not guaranteed.", id="ultra_warning", markup=False)
                         with Horizontal(id="ultra_direct_row"):
                             yield Select(
-                                [(f"Ultra {label} · {sku}", sku) for sku, label in ULTRA_LABELS.items()],
+                                [(display_plan_name(sku), sku) for sku in ULTRA_LABELS],
                                 value=ULTRA,
                                 allow_blank=False,
                                 id="ultra_product",
