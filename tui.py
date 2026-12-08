@@ -446,7 +446,7 @@ class ProToUltraReview(ModalScreen[tuple[str, str, str, int] | None]):
                 yield Static("Target Ultra plan", markup=False)
                 yield Select(target_options, value=self.default_target,
                              allow_blank=False, id="pro_ultra_target")
-                yield Static("Replacement mode", markup=False)
+                yield Static("Upgrade method", markup=False)
                 yield Select(mode_options, value=CHARGE_FULL_PRICE,
                              allow_blank=False, id="pro_ultra_mode")
                 yield Static("", id="pro_ultra_summary", markup=False)
