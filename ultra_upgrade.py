@@ -24,7 +24,7 @@ import sys
 
 from device_diagnostics import locate_adb, play_store_major_version
 from pro_trial_stack import _close_blocking_apps, _open_bridge
-from sku_catalog import CATALOG
+from sku_catalog import CATALOG, display_plan_name
 from sku_check_core import SKU_RE
 from ultra_checkout import ULTRA_LABELS, _ensure_pinned_frida, _safe_offer, phases
 
@@ -403,12 +403,13 @@ def build_upgrade_launch_message(source_purchase: dict, ultra_offer: dict,
 
 def upgrade_review_text(source: dict, ultra_offer: dict, account: str, *,
                         play_store_warning: str = "",
-                        replacement_mode: int = CHARGE_FULL_PRICE) -> str:
+                        replacement_mode: int = CHARGE_FULL_PRICE,
+                        source_label: str | None = None, target_label: str | None = None) -> str:
     """Format a concise confirmation summary for the upgrade review modal."""
     mode = validate_replacement_mode(replacement_mode)
     _, mode_label, warning = REPLACEMENT_MODES[mode]
     price = ultra_offer["phases"][0]
-    source_desc = ", ".join(source["products"])
+    source_desc = source_label or ", ".join(display_plan_name(p) for p in source["products"])
     purchased = f" (purchased {source['purchased_at']})" if source.get("purchased_at") else ""
     charge_line = (
         f"Due today: {price['formatted']} ({price['currency']}). Confirm the Next charge date in Google Play."
@@ -419,7 +420,7 @@ def upgrade_review_text(source: dict, ultra_offer: dict, account: str, *,
         warning,
         f"Account: {account}",
         f"Existing Pro: {source_desc}{purchased} · auto-renewing enabled",
-        f"Target Ultra {ultra_offer['label']} ({ultra_offer['product']}): {price['formatted']} ({price['currency']}) / month",
+        f"Target plan: {target_label or display_plan_name(ultra_offer['product'])}: {price['formatted']} ({price['currency']}) / month",
         f"Upgrade method: {mode_label}",
         charge_line,
     ]
