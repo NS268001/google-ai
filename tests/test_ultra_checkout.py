@@ -163,6 +163,10 @@ class UltraCheckoutTests(unittest.TestCase):
         self.assertEqual([row["product"] for row in rows], [TRIAL_2M, TRIAL_12M, ULTRA])
         text = review_text(rows, "masked")
         self.assertIn("Pro free trials in this checkout (2, $0 today)", text)
+        self.assertIn("Google AI Pro: 2 months", text)
+        self.assertIn("Google AI Pro: 12 months", text)
+        self.assertNotIn(TRIAL_2M, text)
+        self.assertNotIn(TRIAL_12M, text)
         self.assertIn("Ultra 30 TB: $199.99 (USD) per month — added last.", text)
         code, output = invoke(bridge, approved=approval_digest(rows))
         self.assertEqual(code, 0)
@@ -171,6 +175,13 @@ class UltraCheckoutTests(unittest.TestCase):
         self.assertEqual(launched["expectedProducts"], [TRIAL_2M, TRIAL_12M, ULTRA])
         self.assertEqual([item["product"] for item in launched["items"]],
                          [TRIAL_2M, TRIAL_12M, ULTRA])
+
+    def test_review_disambiguates_equal_observed_terms_only(self):
+        _, output = invoke(Bridge([trial(TRIAL_2M, "P2M"), trial(TRIAL_12M, "P2M"), offer()]))
+        rows = parse_scan(output)
+        review = review_text(rows, "masked")
+        self.assertIn(f"Google AI Pro · {TRIAL_2M}: 2 months", review)
+        self.assertIn(f"Google AI Pro · {TRIAL_12M}: 2 months", review)
 
     def test_bundle_excludes_15_and_18_month_trials(self):
         rows = [trial("g1.2tb.ai.15months_eft", "P15M"),

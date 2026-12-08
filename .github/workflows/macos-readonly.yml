@@ -15,6 +15,8 @@ on:
       - 'offer_discovery.py'
       - 'pro_trial_stack.py'
       - 'ultra_checkout.py'
+      - 'ultra_upgrade.py'
+      - 'tests/test_ultra_upgrade.py'
       - 'tests/test_ultra_checkout.py'
       - 'pro_trials.py'
       - 'sku_check_core.py'
@@ -65,12 +67,13 @@ jobs:
           sh -n run-macos.sh
           sh -n ePlus-AI-Toolkit.command
           sh run-macos.sh --help
-          python -m py_compile macos_runner.py tui.py tui_core.py ultra0.py device_selector.py
+          python -m py_compile macos_runner.py tui.py tui_core.py ultra0.py device_selector.py ultra_upgrade.py
       - name: Mock-only macOS stage, restart and safety regressions
         run: |
           python -m unittest discover -s tests -p 'test_macos*.py' -v
           python -m unittest discover -s tests -p 'test_device_diagnostics.py' -v
           python -m unittest discover -s tests -p 'test_ultra_checkout.py' -v
+          python -m unittest discover -s tests -p 'test_ultra_upgrade.py' -v
       - name: Package runnable macOS source bundle and SHA-256
         shell: bash
         run: |
@@ -82,10 +85,10 @@ jobs:
             tui.py tui_core.py stage_history.py ultra0.py multiline_ultra.py device_selector.py device_diagnostics.py \
             requirements.txt requirements-tui.txt \
             scripts/runtime-lookup.py plan_a_device.py mumu_remote.py \
-            offer_discovery.py sku_catalog.py sku_check_core.py sku_check_runner.py pro_trials.py pro_trial_stack.py ultra_checkout.py \
+            offer_discovery.py sku_catalog.py sku_check_core.py sku_check_runner.py pro_trials.py pro_trial_stack.py ultra_checkout.py ultra_upgrade.py \
             assets/catalog/sku_catalog.json \
             assets/frida/billing.js assets/frida/sku_query_readonly.js assets/modules/module_521.b64 modules/module_910.apk \
-            README.md docs/MACOS-PREVIEW.md \
+            README.md docs/MACOS-PREVIEW.md docs/ultra-upgrade-research.md \
             DISCLAIMER.md SECURITY.md THIRD_PARTY_NOTICES.md
           test -s "$zip"
           extract_dir="$RUNNER_TEMP/$name-extracted"
@@ -93,6 +96,7 @@ jobs:
           unzip -q "$zip" -d "$extract_dir"
           (
             cd "$extract_dir"
+            python -c "from datetime import date; from ultra_upgrade import review_dates; assert review_dates('2027-01-01', today=date(2026, 12, 31)) == (1, None)"
             python tui.py --help
             python -c "from pathlib import Path; import mumu_remote, plan_a_device; from multiline_ultra import DEFAULT_BILLING_MODULE_SOURCE; assert Path(DEFAULT_BILLING_MODULE_SOURCE).is_file(); assert Path('assets/frida/sku_query_readonly.js').is_file()"
           python - <<'PY'

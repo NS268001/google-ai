@@ -29,7 +29,7 @@ import re
 import subprocess
 import sys
 
-from sku_catalog import CATALOG
+from sku_catalog import CATALOG, adaptive_plan_labels, display_plan_name
 from pro_trial_stack import _open_bridge, _close_blocking_apps, period_to_months
 
 FRIDA_REQUIRED = "16.5.9"
@@ -262,9 +262,17 @@ def review_text(rows, account):
              f"Estimated due today: {price['formatted']} ({price['currency']}). Confirm actual total in Google Play."]
     if trials:
         lines.append(f"Pro free trials in this checkout ({len(trials)}, $0 today):")
-        for trial in trials:
+        # Use the observed period and complete pricing phases as collision context.
+        # The labels never change the order or identity of reviewed rows.
+        labels = adaptive_plan_labels([
+            (display_plan_name(trial["product"]),
+             repr([(p["period"], p["formatted"], p["currency"], p.get("cycles")) for p in trial["phases"]]),
+             trial["product"], trial.get("base_plan_id", ""), trial.get("offer", ""))
+            for trial in trials
+        ])
+        for trial, plan_label in zip(trials, labels):
             first = trial["phases"][0]
-            line = f"- {trial['product']}: {_review_period(first['period'])} · {first['formatted']}"
+            line = f"- {plan_label}: {_review_period(first['period'])} · {first['formatted']}"
             for phase in trial["phases"][1:]:
                 cycles = phase.get("cycles")
                 recurrence = f" × {cycles}" if cycles else ""
@@ -349,6 +357,7 @@ def run(serial, account, *, product=ULTRA, approved=None, bridge_factory=_open_b
                 "Could not read the active Google Play account.",
                 "Could not verify the active Google Play account.",
                 "Play Store is using a different account than the one selected.",
+                "Play Store Billing for Google One is bound to a different Google account than the one selected.",
             }
             message = str(exc)
             if message not in safe_messages:

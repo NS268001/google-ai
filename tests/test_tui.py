@@ -85,17 +85,20 @@ class CoreTests(unittest.TestCase):
             app = GoogleAITUI(repo=Path(directory))
             app._record_ultra_output(
                 "EPLUS_ULTRA_SCAN:[{\"product\":\"g1.ai.pro\"}]\n"
+                "EPLUS_UPGRADE_SCAN:{\"sources\":[],\"ultra_offers\":[]}\n"
                 "EPLUS_ISSUE:app_not_started\n"
                 "Checking tester@example.com on emulator-5554\n"
-                "EPLUS_ULTRA_LAUNCHED\n",
+                "EPLUS_ULTRA_LAUNCHED\n"
+                "EPLUS_UPGRADE_LAUNCHED\n",
                 "stderr line for tester@example.com on emulator-5554\n",
                 "emulator-5554",
             )
             logged = "\n".join(app._last_output)
-            self.assertIn("Ultra bundle scan completed.", logged)
+            self.assertIn("Ultra scan completed.", logged)
             self.assertIn("Google One could not be opened", logged)
             self.assertIn("Ultra checkout launch requested on Android.", logged)
             self.assertNotIn("EPLUS_ULTRA_SCAN:", logged)
+            self.assertNotIn("EPLUS_UPGRADE_SCAN:", logged)
             self.assertNotIn("EPLUS_ISSUE:", logged)
             self.assertNotIn("tester@example.com", logged)
             self.assertNotIn("emulator-5554", logged)
@@ -596,11 +599,13 @@ class CoreTests(unittest.TestCase):
             "#ultra_stop": FakeControl(display=False),
             "#ultra_scan_stop": FakeControl(display=False),
             "#ultra_checkout": FakeControl(display=True, label="Run this step"),
+            "#pro_scan_stop": FakeControl(display=False),
             "#stack_pro_step": FakeControl(display=True, label="Run this step"),
             "#footer_run": FakeControl(display=True),
             "#run": FakeControl(display=True),
             "#run_row": FakeControl(display=True),
             "#welcome_panel": FakeControl(display=True),
+            "#pro_group": FakeControl(display=False),
         }
         screen = FakeControl()
         with tempfile.TemporaryDirectory() as directory:
@@ -618,6 +623,8 @@ class CoreTests(unittest.TestCase):
                 self.assertFalse(controls["#ultra_scan_stop"].disabled)
                 self.assertEqual(controls["#ultra_scan_stop"].label, "Stop scan")
                 self.assertFalse(controls["#ultra_checkout"].display)
+                self.assertFalse(controls["#pro_scan_stop"].display)
+                self.assertTrue(controls["#stack_pro_step"].display)
                 self.assertFalse(controls["#stop"].display)
 
                 app._scan_cancel = True
@@ -626,19 +633,51 @@ class CoreTests(unittest.TestCase):
                 self.assertEqual(controls["#ultra_scan_stop"].label, "Stopping...")
                 self.assertTrue(controls["#ultra_scan_stop"].disabled)
 
+                app._scan_kind = "Pro"
+                app._scan_cancel = False
+                controls["#stop"].disabled = False
+                controls["#welcome_panel"].display = False
+                controls["#pro_group"].display = True
+                app._sync_stop_button()
+                self.assertTrue(controls["#pro_scan_stop"].display)
+                self.assertFalse(controls["#pro_scan_stop"].disabled)
+                self.assertEqual(controls["#pro_scan_stop"].label, "Stop scan")
+                self.assertFalse(controls["#stack_pro_step"].display)
+                self.assertFalse(controls["#stop"].display)
+
+                app._scan_cancel = True
+                controls["#stop"].disabled = True
+                app._sync_stop_button()
+                self.assertEqual(controls["#pro_scan_stop"].label, "Stopping...")
+                self.assertTrue(controls["#pro_scan_stop"].disabled)
+
+                controls["#pro_group"].display = False
+                controls["#welcome_panel"].display = True
+                app._sync_stop_button()
+                self.assertTrue(controls["#stop"].display)
+
                 app._scan_kind = None
                 app._scan_cancel = False
                 app._opening_checkout = "Ultra"
                 app._sync_stop_button()
                 self.assertFalse(controls["#ultra_scan_stop"].display)
+                self.assertFalse(controls["#pro_scan_stop"].display)
                 self.assertFalse(controls["#stop"].display)
                 self.assertTrue(controls["#ultra_checkout"].display)
                 self.assertEqual(controls["#ultra_checkout"].label, "Opening...")
+                self.assertEqual(controls["#stack_pro_step"].label, "Run this step")
+
+                app._opening_checkout = "Pro"
+                app._sync_stop_button()
+                self.assertTrue(controls["#stack_pro_step"].display)
+                self.assertEqual(controls["#stack_pro_step"].label, "Opening...")
+                self.assertEqual(controls["#ultra_checkout"].label, "Run this step")
 
                 app.busy = False
                 app._opening_checkout = None
                 app._sync_stop_button()
                 self.assertEqual(controls["#ultra_checkout"].label, "Run this step")
+                self.assertEqual(controls["#stack_pro_step"].label, "Run this step")
 
 
 
@@ -1805,9 +1844,28 @@ class TextualSmokeTests(unittest.IsolatedAsyncioTestCase):
                     self.assertTrue(app._cancel_requested)
                     stop.assert_called_once()
 
-    async def _click_ultra_run(self, pilot, *, open_tab=True):
+    async def _click_visible_button(self, pilot, selector):
         from textual.widgets import Button
 
+        app = pilot.app
+        button = app.screen.query_one(selector, Button)
+        # Pilot computes coordinates before dispatching mouse events. On a
+        # busy runner, a mounted widget may still have stale layout geometry.
+        # Wait for a real hit-test at the center; then click exactly once.
+        for _ in range(50):
+            await pilot.pause(0.1)
+            self.assertIs(app.screen.query_one(selector, Button), button)
+            region = button.region
+            if not region.area or not app.screen.region.contains_region(region):
+                continue
+            offset = (region.width // 2, region.height // 2)
+            target, _ = app.get_widget_at(region.x + offset[0], region.y + offset[1])
+            if target is button and not button.disabled:
+                self.assertTrue(await pilot.click(button, offset=offset))
+                return button
+        self.fail(f"{selector} is not clickable after layout refresh")
+
+    async def _click_ultra_run(self, pilot, *, open_tab=True):
         app = pilot.app
         if open_tab:
             self.assertTrue(await pilot.click("#tab_ultra"))
@@ -1815,19 +1873,7 @@ class TextualSmokeTests(unittest.IsolatedAsyncioTestCase):
             if not app.advanced_visible:
                 app.advanced_pressed()
             await pilot.pause()
-        run = app.query_one("#run", Button)
-        # Wait for the layout refresh before clicking the button once.
-        for _ in range(50):
-            await pilot.pause(0.1)
-            region = run.region
-            if not region.area or not app.screen.region.contains_region(region):
-                continue
-            offset = (region.width // 2, region.height // 2)
-            target, _ = app.get_widget_at(region.x + offset[0], region.y + offset[1])
-            if target is run and not run.disabled:
-                self.assertTrue(await pilot.click(run, offset=offset))
-                return run
-        self.fail("Run this step is not clickable after opening the Ultra tab")
+        return await self._click_visible_button(pilot, "#run")
 
     async def test_windows_home_opens_step_two_review_without_offer_browsing(self):
         from textual.widgets import Button, Static
@@ -2117,7 +2163,7 @@ class TextualSmokeTests(unittest.IsolatedAsyncioTestCase):
                     products = CATALOG.ultra_monthly_products
                     self.assertEqual(picker.value, products["30 TB"])
                     self.assertEqual(picker._options, [
-                        (f"Ultra {label} · {sku}", sku) for label, sku in products.items()
+                        (f"Google AI Ultra · {label}", sku) for label, sku in products.items()
                     ])
                     picker.value = products["20 TB"]
                     await pilot.pause()
@@ -2125,6 +2171,245 @@ class TextualSmokeTests(unittest.IsolatedAsyncioTestCase):
                     runner.assert_called_once()
                     self.assertEqual(runner.call_args.args[5], products["20 TB"])
                     self.assertTrue(picker.disabled)
+
+    async def test_upgrade_existing_starts_read_only_scan_and_cancel_launches_nothing(self):
+        import tui
+        from tui import GoogleAITUI, ProToUltraReview
+        from ultra_upgrade import UPGRADE_SCAN
+
+        scan_payload = {
+            "sources": [{
+                "source_product": "g1.2tb.ai.12months_eft",
+                "products": ["g1.2tb.ai.12months_eft"],
+                "auto_renewing": True,
+                "eligible": True,
+                "reason": "",
+                "purchased_at": "2026-12-01",
+            }],
+            "ultra_offers": [{
+                "product": "g1.20tb.v2", "label": "20 TB", "offer": "monthly",
+                "phases": [{"micros": 99990000, "formatted": "$99.99", "currency": "USD", "period": "P1M"}],
+            }],
+            "play_store_warning": "",
+        }
+        profile = json.dumps({"status": "ready", "serial": "emulator-5554", "account": "tester@example.com"})
+        scan_result = subprocess.CompletedProcess(
+            ["ultra_upgrade.py"], 0, stdout=UPGRADE_SCAN + json.dumps(scan_payload) + "\n", stderr="",
+        )
+        for size in ((110, 35), (90, 20)):
+            with self.subTest(size=size), tempfile.TemporaryDirectory() as directory:
+                app = GoogleAITUI(repo=Path(directory))
+                with patch.object(GoogleAITUI, "_account_runtime_value", return_value=profile), \
+                     patch.object(tui, "run_child", return_value=scan_result) as child:
+                    async with app.run_test(size=size) as pilot:
+                        await pilot.click("#tab_ultra")
+                        await pilot.pause()
+                        self.assertTrue(await pilot.click("#upgrade_existing"))
+                        await app.workers.wait_for_complete()
+                        await pilot.pause()
+                        self.assertIsInstance(app.screen, ProToUltraReview)
+                        child.assert_called_once()
+                        self.assertIn("--scan", child.call_args.args[0])
+                        self.assertNotIn("--approve", child.call_args.args[0])
+                        await self._click_visible_button(pilot, "#pro_ultra_cancel")
+                        await pilot.pause()
+                        self.assertNotIsInstance(app.screen, ProToUltraReview)
+                        self.assertTrue(app.query_one("#ultra_direct_row").display)
+                        child.assert_called_once()
+
+    async def test_pro_to_ultra_upgrade_flow_requires_review_and_launches_mode_5(self):
+        import tui
+        from textual.widgets import Button, Select, Static
+        from tui import GoogleAITUI, ProToUltraReview
+        from ultra_upgrade import UPGRADE_LAUNCHED, UPGRADE_SCAN, upgrade_approval_digest
+
+        scan_payload = {
+            "sources": [{
+                "source_product": "g1.2tb.ai.12months_eft",
+                "products": ["g1.2tb.ai.12months_eft"],
+                "auto_renewing": True,
+                "eligible": True,
+                "reason": "",
+                "purchased_at": "2026-12-01",
+            }],
+            "ultra_offers": [
+                {
+                    "product": "g1.ai.pro", "label": "30 TB", "offer": "monthly",
+                    "phases": [{"micros": 199990000, "formatted": "$199.99", "currency": "USD", "period": "P1M"}],
+                },
+                {
+                    "product": "g1.20tb.v2", "label": "20 TB", "offer": "monthly",
+                    "phases": [{"micros": 99990000, "formatted": "$99.99", "currency": "USD", "period": "P1M"}],
+                },
+            ],
+            "play_store_warning": "",
+        }
+        profile = json.dumps({"status": "ready", "serial": "emulator-5554", "account": "tester@example.com"})
+        scan_result = subprocess.CompletedProcess(
+            ["ultra_upgrade.py"], 0, stdout=UPGRADE_SCAN + json.dumps(scan_payload) + "\n", stderr="",
+        )
+        launch_result = subprocess.CompletedProcess(
+            ["ultra_upgrade.py"], 0, stdout=UPGRADE_LAUNCHED + "\n", stderr="",
+        )
+
+        for size in ((110, 35), (90, 20)):
+            with self.subTest(size=size), tempfile.TemporaryDirectory() as directory:
+                app = GoogleAITUI(repo=Path(directory))
+                with patch.object(GoogleAITUI, "_account_runtime_value", return_value=profile), \
+                     patch.object(tui, "run_child", side_effect=[scan_result, launch_result]) as child:
+                    async with app.run_test(size=size) as pilot:
+                        await pilot.click("#tab_ultra")
+                        await pilot.pause()
+                        self.assertTrue(await pilot.click("#upgrade_existing"))
+                        await app.workers.wait_for_complete()
+                        await pilot.pause()
+                        self.assertIsInstance(app.screen, ProToUltraReview)
+                        screen = app.screen
+                        screen.query_one("#pro_ultra_target", Select).value = "g1.20tb.v2"
+                        await pilot.pause()
+                        summary = str(screen.query_one("#pro_ultra_summary", Static).render())
+                        self.assertIn("Existing Pro: Google AI Pro", summary)
+                        self.assertIn("Google AI Ultra · 20 TB", summary)
+                        self.assertNotIn("g1.2tb.ai.12months_eft", summary)
+                        self.assertNotIn("g1.20tb.v2", summary)
+                        self.assertIn("$99.99", summary)
+                        for btn_id in ("#pro_ultra_cancel", "#pro_ultra_continue"):
+                            btn = screen.query_one(btn_id, Button)
+                            self.assertGreaterEqual(btn.region.y, 0)
+                            self.assertLessEqual(btn.region.bottom, size[1])
+                        self.assertTrue(await pilot.click("#pro_ultra_continue"))
+                        await app.workers.wait_for_complete()
+                        await pilot.pause()
+                        self.assertEqual(child.call_count, 2)
+                        launch_cmd = child.call_args_list[1].args[0]
+                        self.assertIn("ultra_upgrade.py", launch_cmd[1])
+                        self.assertIn("--approve", launch_cmd)
+                        self.assertEqual(launch_cmd[launch_cmd.index("--product") + 1], "g1.20tb.v2")
+                        self.assertEqual(launch_cmd[launch_cmd.index("--source-product") + 1], "g1.2tb.ai.12months_eft")
+                        expected_digest = upgrade_approval_digest(["g1.2tb.ai.12months_eft"], scan_payload["ultra_offers"][1])
+                        self.assertEqual(launch_cmd[launch_cmd.index("--approve") + 1], expected_digest)
+                        self.assertIn("Upgrade checkout opened", str(app.query_one("#state", Static).render()))
+
+    async def test_pro_to_ultra_custom_replacement_mode_selection_and_warnings(self):
+        import tui
+        from textual.widgets import Button, Select, Static
+        from tui import GoogleAITUI, ProToUltraReview
+        from ultra_upgrade import (
+            CHARGE_FULL_PRICE, UPGRADE_LAUNCHED, UPGRADE_SCAN, WITH_TIME_PRORATION,
+            upgrade_approval_digest,
+        )
+
+        scan_payload = {
+            "sources": [{
+                "source_product": "g1.2tb.ai.subs_variant",
+                "products": ["g1.2tb.ai.subs_variant"],
+                "auto_renewing": True,
+                "eligible": True,
+                "reason": "",
+                "purchased_at": "2026-11-21",
+            }],
+            "ultra_offers": [
+                {
+                    "product": "g1.ai.pro", "label": "30 TB", "offer": "monthly",
+                    "phases": [{"micros": 199990000, "formatted": "$199.99", "currency": "USD", "period": "P1M"}],
+                },
+                {
+                    "product": "g1.20tb.v2", "label": "20 TB", "offer": "monthly",
+                    "phases": [{"micros": 99990000, "formatted": "$99.99", "currency": "USD", "period": "P1M"}],
+                },
+            ],
+            "play_store_warning": "",
+        }
+        profile = json.dumps({"status": "ready", "serial": "emulator-5554", "account": "tester@example.com"})
+        scan_result = subprocess.CompletedProcess(
+            ["ultra_upgrade.py"], 0, stdout=UPGRADE_SCAN + json.dumps(scan_payload) + "\n", stderr="",
+        )
+        launch_result = subprocess.CompletedProcess(
+            ["ultra_upgrade.py"], 0, stdout=UPGRADE_LAUNCHED + "\n", stderr="",
+        )
+
+        for size in ((110, 35), (90, 20)):
+            with self.subTest(size=size), tempfile.TemporaryDirectory() as directory:
+                app = GoogleAITUI(repo=Path(directory))
+                with patch.object(GoogleAITUI, "_account_runtime_value", return_value=profile), \
+                     patch.object(tui, "run_child", side_effect=[scan_result, launch_result]) as child:
+                    async with app.run_test(size=size) as pilot:
+                        await pilot.click("#tab_ultra")
+                        await pilot.pause()
+                        self.assertTrue(await pilot.click("#upgrade_existing"))
+                        await app.workers.wait_for_complete()
+                        await pilot.pause()
+                        self.assertIsInstance(app.screen, ProToUltraReview)
+                        screen = app.screen
+                        mode_select = screen.query_one("#pro_ultra_mode", Select)
+                        self.assertEqual(mode_select.value, CHARGE_FULL_PRICE)
+                        # All three selectors must be visible before scrolling,
+                        # including the compact 90x20 review screenshot.
+                        viewport = screen.query_one("#pro_ultra_scroll").content_region
+                        for selector in ("#pro_ultra_source", "#pro_ultra_target", "#pro_ultra_mode"):
+                            control = screen.query_one(selector, Select)
+                            self.assertGreaterEqual(control.region.y, viewport.y)
+                            self.assertLessEqual(control.region.bottom, viewport.bottom)
+                        screen.query_one("#pro_ultra_target", Select).value = "g1.20tb.v2"
+                        mode_select.value = WITH_TIME_PRORATION
+                        await pilot.pause()
+                        summary = str(screen.query_one("#pro_ultra_summary", Static).render())
+                        self.assertIn("Upgrade method: Convert remaining subscription time", summary)
+                        self.assertIn("Experimental upgrade option", summary)
+                        self.assertNotIn("WITH_TIME_PRORATION", summary)
+                        self.assertIn("may reject this mode with code=5", summary)
+                        self.assertNotIn("$0", summary)
+                        for btn_id in ("#pro_ultra_cancel", "#pro_ultra_continue"):
+                            btn = screen.query_one(btn_id, Button)
+                            self.assertGreaterEqual(btn.region.y, 0)
+                            self.assertLessEqual(btn.region.bottom, size[1])
+                        self.assertTrue(await pilot.click("#pro_ultra_continue"))
+                        await app.workers.wait_for_complete()
+                        await pilot.pause()
+                        launch_cmd = child.call_args_list[1].args[0]
+                        self.assertEqual(launch_cmd[launch_cmd.index("--replacement-mode") + 1], "1")
+                        expected = upgrade_approval_digest(
+                            ["g1.2tb.ai.subs_variant"], scan_payload["ultra_offers"][1], WITH_TIME_PRORATION,
+                        )
+                        self.assertEqual(launch_cmd[launch_cmd.index("--approve") + 1], expected)
+
+    async def test_pro_to_ultra_auto_renew_off_shows_notice_without_checkout(self):
+        import tui
+        from tui import GoogleAITUI, SetupNotice
+        from ultra_upgrade import UPGRADE_SCAN
+
+        scan_payload = {
+            "sources": [{
+                "source_product": "g1.2tb.ai.12months_eft",
+                "products": ["g1.2tb.ai.12months_eft"],
+                "auto_renewing": False,
+                "eligible": False,
+                "reason": "auto_renew_off",
+                "purchased_at": "2026-12-01",
+            }],
+            "ultra_offers": [{
+                "product": "g1.20tb.v2", "label": "20 TB", "offer": "monthly",
+                "phases": [{"micros": 99990000, "formatted": "$99.99", "currency": "USD", "period": "P1M"}],
+            }],
+            "play_store_warning": "",
+        }
+        profile = json.dumps({"status": "ready", "serial": "emulator-5554", "account": "tester@example.com"})
+        scan_result = subprocess.CompletedProcess(
+            ["ultra_upgrade.py"], 0, stdout=UPGRADE_SCAN + json.dumps(scan_payload) + "\n", stderr="",
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            app = GoogleAITUI(repo=Path(directory))
+            with patch.object(GoogleAITUI, "_account_runtime_value", return_value=profile), \
+                 patch.object(tui, "run_child", return_value=scan_result) as child:
+                async with app.run_test(size=(110, 35)) as pilot:
+                    await pilot.click("#tab_ultra")
+                    app._start_pro_to_ultra_scan()
+                    await app.workers.wait_for_complete()
+                    await pilot.pause()
+                    self.assertIsInstance(app.screen, SetupNotice)
+                    self.assertEqual(app.screen.notice_title, "Auto-renew is turned off")
+                    self.assertIn("$99.99", app.screen.instruction)
+                    child.assert_called_once()
 
     async def test_advanced_controls_are_explicitly_opt_in(self):
         from textual.widgets import Button
@@ -2791,6 +3076,88 @@ class TextualSmokeTests(unittest.IsolatedAsyncioTestCase):
                     await pilot.pause()
                     self.assertIsInstance(app.screen, Approval)
                     run.assert_not_called()
+
+    async def test_account_picker_switch_play_and_one_layout_and_states(self):
+        from textual.widgets import Button, Select, Static
+        from tui import AccountPicker, GoogleAITUI
+
+        for size in ((58, 20), (90, 20), (110, 35)):
+            with self.subTest(size=size), tempfile.TemporaryDirectory() as directory:
+                app = GoogleAITUI(repo=Path(directory))
+                app.windows_mode = True
+                async with app.run_test(size=size) as pilot:
+                    app._offer_check_ready = True
+                    app._offer_ready_account = "first@example.com"
+                    app._selected_account = "second@example.com"
+                    with patch("tui.sys.platform", "win32"):
+                        app._account_candidates_loaded(
+                            ["first@example.com", "second@example.com"], "emulator-5554",
+                        )
+                    await pilot.pause()
+                    self.assertIsInstance(app.screen, AccountPicker)
+                    picker = app.screen
+                    card = picker.query_one("#account_picker")
+                    self.assertLessEqual(card.region.right, size[0])
+                    self.assertLessEqual(card.region.bottom, size[1])
+                    self.assertEqual(picker.query_one("#account_choice", Select).value, "second@example.com")
+                    for selector in ("#account_remove", "#account_cancel", "#account_accept", "#account_switch"):
+                        btn = picker.query_one(selector, Button)
+                        self.assertGreaterEqual(btn.region.height, 1)
+                        self.assertLessEqual(btn.region.bottom, card.region.bottom)
+
+                    # Failure keeps modal open and surfaces masked error without losing controls.
+                    with patch.object(
+                        app, "_account_runtime_value",
+                        return_value=json.dumps({"status": "google_one_target_not_found"}),
+                    ) as lookup:
+                        self.assertTrue(await pilot.click("#account_switch"))
+                        await app.workers.wait_for_complete()
+                    await pilot.pause()
+                    lookup.assert_called_once_with(
+                        "switch-play-accounts", "emulator-5554", account="second@example.com", timeout=150,
+                    )
+                    self.assertIs(app.screen, picker)
+                    status_box = picker.query_one("#account_switch_status", Static)
+                    self.assertTrue(status_box.display)
+                    rendered = str(status_box.render())
+                    self.assertNotIn("second@example.com", rendered)
+                    self.assertIn("Google One", rendered)
+                    switch_button = picker.query_one("#account_switch", Button)
+                    self.assertFalse(switch_button.disabled)
+
+                    # Textual ignores another click while its press animation is active.
+                    # A mocked worker can finish before that animation has elapsed.
+                    await pilot.pause(switch_button.active_effect_duration + 0.05)
+                    self.assertFalse(switch_button.has_class("-active"))
+
+                    # Successful switch updates TUI target while keeping offer verification reset.
+                    with patch.object(
+                        app, "_account_runtime_value",
+                        return_value=json.dumps({
+                            "status": "ready",
+                            "account": "first@example.com",
+                            "serial": "emulator-5554",
+                            "play": "switched",
+                            "google_one": "switched",
+                            "multi_account": True,
+                        }),
+                    ) as retry_lookup:
+                        picker.query_one("#account_choice", Select).value = "first@example.com"
+                        await pilot.pause()
+                        self.assertTrue(await pilot.click("#account_switch"))
+                        await app.workers.wait_for_complete()
+                    await pilot.pause()
+                    retry_lookup.assert_called_once_with(
+                        "switch-play-accounts", "emulator-5554", account="first@example.com", timeout=150,
+                    )
+                    self.assertIsNot(app.screen, picker)
+                    self.assertEqual(app._selected_account, "first@example.com")
+                    self.assertFalse(app._offer_check_ready)
+                    self.assertIsNone(app._offer_ready_account)
+                    account_text = str(app.query_one("#account", Static).render())
+                    self.assertIn("Play & One switched", account_text)
+                    self.assertNotIn("first@example.com", account_text)
+                    self.assertIn("Play Store & Google One switched", str(app.query_one("#state", Static).render()))
 
 
 if __name__ == "__main__":

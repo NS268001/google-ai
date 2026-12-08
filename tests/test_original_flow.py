@@ -163,6 +163,27 @@ class OriginalFlowGuardrails(unittest.TestCase):
             target.assert_called_once_with(123, "fixture-device")
             target.return_value.attach.assert_called_once_with(123)
 
+    def test_plan_a_paid_preflight_reconnects_dropped_loopback_transport(self):
+        import ultra0
+        from multiline_ultra import FridaBridge
+
+        with patch("device_diagnostics.locate_adb", return_value="fixture-adb"), \
+             patch("device_selector.online_serials", side_effect=[[], [], ["127.0.0.1:16384"]]), \
+             patch("device_selector.adb_command") as adb_call, \
+             patch.object(ultra0, "ADB"), patch.object(ultra0, "SERIAL"), \
+             patch.object(ultra0, "ensure_root"), \
+             patch.object(ultra0, "current_play_account", return_value="selected@example.com"), \
+             patch.object(ultra0, "ensure_module_apk"), \
+             patch.object(ultra0, "ensure_frida_server"), \
+             patch.object(ultra0, "launch_app", return_value=123), \
+             patch.object(ultra0, "get_target_frida_device") as target:
+            bridge = FridaBridge(expected_account="selected@example.com", expected_device="127.0.0.1:16384")
+            bridge.device = MagicMock()
+            with patch.object(bridge, "_load_script"):
+                self.assertIs(bridge._open_verified_device(), bridge)
+            adb_call.assert_called_once_with("fixture-adb", "connect", "127.0.0.1:16384", timeout=10)
+            target.assert_called_once_with(123, "127.0.0.1:16384")
+
     def test_plan_a_purchase_check_keeps_only_selected_account_and_cleans_up(self):
         import sqlite3
         from multiline_ultra import query_library_purchases
