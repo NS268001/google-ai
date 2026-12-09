@@ -13,6 +13,79 @@ def result(stdout="", returncode=0):
 
 
 class ConnectionGuideTests(unittest.TestCase):
+    def inspect_with_responses(self, *, abi=None, play=None, app=None):
+        responses = {
+            "ro.product.cpu.abi": abi,
+            diag.GOOGLE_PLAY: play,
+            diag.GOOGLE_ONE: app,
+        }
+
+        def fake_run(adb, args):
+            if args == ["devices"]:
+                return result("List of devices attached\nemulator-5554 device\n")
+            if args[-1] == "id":
+                return result("uid=2000(shell)\n")
+            return responses[args[-1]]
+
+        with patch.object(diag, "locate_adb", return_value="adb"), \
+             patch.object(diag.metadata, "version", return_value="16.5.9"), \
+             patch.object(diag, "_run", side_effect=fake_run) as run:
+            return diag.inspect_connection("win32"), run
+
+    def test_unresponsive_shell_does_not_claim_apps_are_missing(self):
+        for response in (None, result("", 1)):
+            with self.subTest(response=response):
+                found, run = self.inspect_with_responses(abi=response)
+                self.assertEqual(found.status, "android_unresponsive")
+                self.assertIn("not responding", found.headline)
+                self.assertIn("MuMu", found.guidance)
+                self.assertIn("Billing was not checked", found.guidance)
+                self.assertNotIn("not detected", " ".join(found.details))
+                self.assertNotIn("pm", str(run.call_args_list))
+
+    def test_failed_package_queries_are_unknown_and_sanitized(self):
+        installed = result("package:/data/app/base.apk\n")
+        failures = (
+            None,
+            subprocess.CompletedProcess([], 1, "", "adb: device offline emulator-5554"),
+            result("Error: package service unavailable private@example.test", 1),
+            result("Error: package service unavailable private@example.test"),
+            result("", 2),
+        )
+        for package in (diag.GOOGLE_PLAY, diag.GOOGLE_ONE):
+            for failure in failures:
+                with self.subTest(package=package, failure=failure):
+                    found, _ = self.inspect_with_responses(
+                        abi=result("arm64-v8a\n"),
+                        play=failure if package == diag.GOOGLE_PLAY else installed,
+                        app=failure if package == diag.GOOGLE_ONE else installed,
+                    )
+                    self.assertEqual(found.status, "package_check_failed")
+                    self.assertIn("could not be checked", " ".join(found.details))
+                    self.assertIn("Billing was not checked", found.guidance)
+                    rendered = " ".join((found.headline, *found.details, found.guidance))
+                    for private in ("private@example.test", "emulator-5554", "data/app", "Error:"):
+                        self.assertNotIn(private, rendered)
+
+    def test_incomplete_package_check_takes_priority_over_missing_app(self):
+        for play, app in ((result(), None), (None, result())):
+            with self.subTest(play=play, app=app):
+                found, _ = self.inspect_with_responses(abi=result("arm64-v8a"), play=play, app=app)
+                self.assertEqual(found.status, "package_check_failed")
+
+    def test_successful_empty_package_query_still_reports_missing_app(self):
+        installed = result("package:/data/app/base.apk\n")
+        for code in (0, 1):
+            for package, expected in ((diag.GOOGLE_PLAY, "missing_google_play"),
+                                      (diag.GOOGLE_ONE, "missing_google_one")):
+                with self.subTest(package=package, code=code):
+                    found, _ = self.inspect_with_responses(
+                        abi=result("arm64-v8a\n"),
+                        play=result("", code) if package == diag.GOOGLE_PLAY else installed,
+                        app=result("", code) if package == diag.GOOGLE_ONE else installed,
+                    )
+                    self.assertEqual(found.status, expected)
+
     def test_google_one_listing_only_opens_play_on_the_checked_device(self):
         with patch.object(diag, "locate_adb", return_value="adb"), \
              patch.object(diag, "online_serials", return_value=["emulator-5554", "emulator-5556"]), \
@@ -129,6 +202,8 @@ class ConnectionGuideTests(unittest.TestCase):
         def fake_run(adb, args):
             if args == ["devices"]:
                 return result("List of devices attached\nemulator-5554 device\n")
+            if args[-2:] == ["getprop", "ro.product.cpu.abi"]:
+                return result("arm64-v8a\n")
             if args[-3:] == ["pm", "path", diag.GOOGLE_PLAY]:
                 return result("package:/data/app/play/base.apk\n")
             return result("", 1)
@@ -143,6 +218,8 @@ class ConnectionGuideTests(unittest.TestCase):
         def fake_run(adb, args):
             if args == ["devices"]:
                 return result("List of devices attached\nemulator-5554 device\n")
+            if args[-2:] == ["getprop", "ro.product.cpu.abi"]:
+                return result("arm64-v8a\n")
             if args[-3:] == ["pm", "path", diag.GOOGLE_ONE]:
                 return result("package:/data/app/one/base.apk\n")
             return result("", 1)

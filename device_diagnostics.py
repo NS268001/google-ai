@@ -121,6 +121,19 @@ def _run(adb: str, args: list[str]):
         return None
 
 
+def _package_state(response: subprocess.CompletedProcess[str] | None) -> str:
+    """Keep failed package-manager queries distinct from an absent package."""
+    if response is None or response.stderr.strip():
+        return "unknown"
+    lines = response.stdout.strip().splitlines()
+    if response.returncode == 0 and lines and all(line.startswith("package:/") for line in lines):
+        return "installed"
+    # Android pm path can return 1 without output when the package is absent.
+    if response.returncode in (0, 1) and not lines:
+        return "missing"
+    return "unknown"
+
+
 def play_store_major_version(adb: str, serial: str) -> tuple[int | None, str]:
     """Read Google Play Store (major, versionName) from dumpsys without side effects."""
     if not adb or not serial:
@@ -322,17 +335,31 @@ def inspect_connection(platform_name: str | None = None) -> ConnectionDiagnosis:
              "Choose one explicit ADB serial in the toolkit. This diagnostic never guesses which account/device to use."),
         )
     serial = online[0]
-    if not linux:
-        details.append(f"Android serial: {_clean(serial)}")
+    details.append("Android transport: online")
+    recovery = (
+        "Close and reopen the intended MuMu instance" if platform_name == "win32"
+        else "Restart the selected Android device or emulator"
+    )
+    recovery += ". Wait for the Android home screen, then retry Diagnose Android connection. Billing was not checked."
     abi = _run(adb, ["-s", serial, "shell", "getprop", "ro.product.cpu.abi"])
-    if abi is not None and abi.returncode == 0:
-        details.append(f"Android ABI: {_clean(abi.stdout)}")
+    if abi is None or abi.returncode != 0:
+        details.append("Android shell: unavailable; apps were not checked")
+        return ConnectionDiagnosis(
+            "android_unresponsive", "Android is not responding over ADB", tuple(details), recovery,
+        )
+    details.append(f"Android ABI: {_clean(abi.stdout)}")
     play = _run(adb, ["-s", serial, "shell", "pm", "path", GOOGLE_PLAY])
-    play_installed = play is not None and play.returncode == 0 and "package:" in play.stdout
-    details.append("Google Play Store: installed" if play_installed else "Google Play Store: not detected")
+    play_state = _package_state(play)
     app = _run(adb, ["-s", serial, "shell", "pm", "path", GOOGLE_ONE])
-    installed = app is not None and app.returncode == 0 and "package:" in app.stdout
-    details.append("Google One: installed" if installed else "Google One: not detected")
+    app_state = _package_state(app)
+    labels = {"installed": "installed", "missing": "not detected", "unknown": "could not be checked"}
+    details.append(f"Google Play Store: {labels[play_state]}")
+    details.append(f"Google One: {labels[app_state]}")
+    if "unknown" in (play_state, app_state):
+        return ConnectionDiagnosis(
+            "package_check_failed", "Android apps could not be checked", tuple(details),
+            "Android's app query failed or timed out; app installation is unverified. " + recovery,
+        )
     root = _run(adb, ["-s", serial, "shell", "id"])
     if root is not None and root.returncode == 0:
         details.append(
@@ -343,12 +370,12 @@ def inspect_connection(platform_name: str | None = None) -> ConnectionDiagnosis:
         return ConnectionDiagnosis(
             "frida_compatibility_blocked", "Android connected; setup blocked", tuple(details), issue,
         )
-    if not play_installed:
+    if play_state == "missing":
         return ConnectionDiagnosis(
             "missing_google_play", "Google Play Store not detected", tuple(details),
             "Enable Google Play Store or use an emulator image that includes Google Play. Billing was not checked.",
         )
-    if not installed:
+    if app_state == "missing":
         return ConnectionDiagnosis(
             "missing_google_one", "Android connection found", tuple(details),
             "Install Google One from a trusted source on the selected Android device. Billing was not checked.",
